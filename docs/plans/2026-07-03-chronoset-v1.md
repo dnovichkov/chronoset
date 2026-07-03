@@ -105,12 +105,12 @@
 
 **Спец:** docs/spec/chronoset-v1.md — §5, §14, §16.2 Э0, §6 (ADR-008 MIT)
 
-- [ ] создать `src`-layout: пустые модули по §5 с docstring-заглушками; `py.typed` (PEP 561, пустой файл)
-- [ ] `pyproject.toml` (hatchling, PEP 621): `name="chronoset"`, `version="0.1.0"`, `requires-python=">=3.10"`, `license="MIT"`, `dependencies=["typing_extensions>=4.4"]`, extras `recurrence=["python-dateutil>=2.8"]` и `dev=["pytest","hypothesis","pytest-cov","mypy","ruff"]`, `[project.urls]` по §14
-- [ ] `LICENSE` — текст MIT; `__init__.py` — пустой публичный фасад с `__version__` и `__all__` (наполняется по мере этапов)
-- [ ] `LICENSE`/поле лицензии зафиксировать ADR-0009 (спека ADR-008, §6) со статусом `Accepted`
-- [ ] написать `tests/test_smoke.py`: `import chronoset` работает; `chronoset.__version__ == "0.1.0"`
-- [ ] выполнить `pip install -e .[dev]`; прогнать `ruff check`, `ruff format --check`, тривиальный `pytest` — зелёное перед следующей задачей
+- [x] создать `src`-layout: пустые модули по §5 с docstring-заглушками; `py.typed` (PEP 561, пустой файл)
+- [x] `pyproject.toml` (hatchling, PEP 621): `name="chronoset"`, `version="0.1.0"`, `requires-python=">=3.10"`, `license="MIT"`, `dependencies=["typing_extensions>=4.4"]`, extras `recurrence=["python-dateutil>=2.8"]` и `dev=["pytest","hypothesis","pytest-cov","mypy","ruff"]`, `[project.urls]` по §14
+- [x] `LICENSE` — текст MIT; `__init__.py` — пустой публичный фасад с `__version__` и `__all__` (наполняется по мере этапов)
+- [x] `LICENSE`/поле лицензии зафиксировать ADR-0009 (спека ADR-008, §6) со статусом `Accepted`
+- [x] написать `tests/test_smoke.py`: `import chronoset` работает; `chronoset.__version__ == "0.1.0"`
+- [x] выполнить `pip install -e .[dev]`; прогнать `ruff check`, `ruff format --check`, тривиальный `pytest` — зелёное перед следующей задачей
 
 ### Task 2: [Э0] Конфигурация качества (ruff, mypy --strict, pytest, coverage, pre-commit)
 

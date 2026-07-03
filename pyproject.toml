@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "chronoset"
+dynamic = ["version"]
+description = "Immutable, domain-agnostic schedules of time intervals (spans with metadata)."
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Dmitriy Novichkov", email = "dmitry.novichkov@gmail.com" }]
+keywords = [
+    "interval",
+    "timespan",
+    "schedule",
+    "allen",
+    "rrule",
+    "timezone",
+    "datetime",
+    "free-busy",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+dependencies = ["typing_extensions>=4.4"]
+
+[project.optional-dependencies]
+recurrence = ["python-dateutil>=2.8"]
+dev = ["pytest", "hypothesis", "pytest-cov", "mypy", "ruff"]
+
+[project.urls]
+Homepage = "https://github.com/dnovichkov/chronoset"
+Documentation = "https://dnovichkov.github.io/chronoset"
+Issues = "https://github.com/dnovichkov/chronoset/issues"
+Changelog = "https://github.com/dnovichkov/chronoset/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/chronoset/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/chronoset"]
