@@ -1,0 +1,70 @@
+# Каркас сайта документации (спека §15). Наполнение API-референса и руководств —
+# этап Э7 (Task 22). Здесь минимальный, но проходящий `mkdocs build --strict`
+# каркас: Material + mkdocstrings готовы к использованию.
+site_name: chronoset
+site_url: https://dnovichkov.github.io/chronoset
+site_description: >-
+  Типобезопасные расписания на Python: интервалы времени с метаданными —
+  конфликты, занятость, свободные окна, повторения.
+site_author: Dmitriy Novichkov
+copyright: Copyright &copy; 2026 Dmitriy Novichkov — MIT License
+
+# §15: repo_url на GitHub, site_url на Pages.
+repo_url: https://github.com/dnovichkov/chronoset
+repo_name: dnovichkov/chronoset
+
+theme:
+  name: material
+  language: ru
+  features:
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Тёмная тема
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Светлая тема
+
+plugins:
+  - search
+  # API-референс через mkdocstrings (§15). Autodoc-блоки (`::: chronoset.span`)
+  # добавляются на Э7, когда у модулей появится публичный API.
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            docstring_style: google
+            show_root_heading: true
+            show_source: true
+
+markdown_extensions:
+  - admonition
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+
+nav:
+  - Обзор: index.md
+
+# Внутренние документы (спека, ADR, планы) лежат в docs/, но не входят в публичный
+# сайт V1-каркаса — исключаем из сборки, чтобы `--strict` не падал на «файл не в
+# nav». API-референс и страницы tz/DST и recurrence добавляются на Э7 (Task 22).
+exclude_docs: |
+  spec/
+  adr/
+  plans/

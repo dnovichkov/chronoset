@@ -13,6 +13,8 @@ venv/
 .coverage
 .coverage.*
 htmlcov/
+# MkDocs — каталог собранного сайта (артефакт `mkdocs build`)
+site/
 
 # --- Node / frontend ---
 node_modules/

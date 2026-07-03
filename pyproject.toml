@@ -39,6 +39,9 @@ dependencies = ["typing_extensions>=4.4"]
 [project.optional-dependencies]
 recurrence = ["python-dateutil>=2.8"]
 dev = ["pytest", "hypothesis", "pytest-cov", "mypy", "ruff"]
+# Тулинг документации (§15): MkDocs + Material + mkdocstrings. Единый источник
+# истины для локального `mkdocs build --strict` и workflow `docs.yml`.
+docs = ["mkdocs", "mkdocs-material", "mkdocstrings[python]"]
 
 [project.urls]
 Homepage = "https://github.com/dnovichkov/chronoset"
@@ -112,6 +115,11 @@ addopts = [
     "--import-mode=importlib",
 ]
 testpaths = ["src/chronoset", "tests"]
+markers = [
+    # Тесты, требующие extra [recurrence] (python-dateutil). CI-job «core-only»
+    # ставит пакет без dateutil и исключает их через `-m "not recurrence"`.
+    "recurrence: требует python-dateutil (extra [recurrence]); исключается в job core-only",
+]
 
 [tool.coverage.run]
 branch = true

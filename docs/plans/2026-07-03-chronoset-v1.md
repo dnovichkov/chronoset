@@ -143,12 +143,12 @@
 
 **Спец:** docs/spec/chronoset-v1.md — §13, §15, §16.2 Э0
 
-- [ ] `ci.yml`: на PR/push — `ruff check` → `ruff format --check` → `mypy --strict` → `pytest --cov` (doctest + порог ≥95%) → `python -m build` → `twine check`; матрица Python `3.10–3.14` × `{ubuntu, macos, windows}`; отдельный job «core-only» (установка **без** dateutil)
-- [ ] `docs.yml`: на PR — `mkdocs build --strict` (гейт битых ссылок/примеров); на `main` — build + деплой на GitHub Pages
-- [ ] `release.yml`: по тегу `vX.Y.Z` — сборка → публикация на PyPI через Trusted Publishing (OIDC), с предварительным прогоном на TestPyPI
-- [ ] `dependabot.yml` (зависимости + GitHub Actions); `mkdocs.yml` (Material + `mkdocstrings`, `site_url`/`repo_url` по §15) + `docs/index.md`
-- [ ] проверочные пункты **Готово-когда Э0**: `pip install -e .[dev]` ставится; `import chronoset` работает; тривиальный `pytest` зелёный; `mkdocs build --strict` проходит; ADR-0001 в статусе `Accepted`
-- [ ] прогнать линтеры/`mypy`/`pytest`/`mkdocs build --strict` локально — зелёное перед следующей задачей
+- [x] `ci.yml`: на PR/push — `ruff check` → `ruff format --check` → `mypy --strict` → `pytest --cov` (doctest + порог ≥95%) → `python -m build` → `twine check`; матрица Python `3.10–3.14` × `{ubuntu, macos, windows}`; отдельный job «core-only» (установка **без** dateutil)
+- [x] `docs.yml`: на PR — `mkdocs build --strict` (гейт битых ссылок/примеров); на `main` — build + деплой на GitHub Pages
+- [x] `release.yml`: по тегу `vX.Y.Z` — сборка → публикация на PyPI через Trusted Publishing (OIDC), с предварительным прогоном на TestPyPI
+- [x] `dependabot.yml` (зависимости + GitHub Actions); `mkdocs.yml` (Material + `mkdocstrings`, `site_url`/`repo_url` по §15) + `docs/index.md`
+- [x] проверочные пункты **Готово-когда Э0**: `pip install -e .[dev]` ставится; `import chronoset` работает; тривиальный `pytest` зелёный; `mkdocs build --strict` проходит; ADR-0001 в статусе `Accepted`
+- [x] прогнать линтеры/`mypy`/`pytest`/`mkdocs build --strict` локально — зелёное перед следующей задачей
       *(Branch Protection и включение Pages — внешние действия, см. Post-Completion.)*
 
 *── Этап Э1: `Span` — чистое ядро (§16.2 Э1). stdlib only. ──*

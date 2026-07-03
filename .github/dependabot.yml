@@ -1,0 +1,27 @@
+# Dependabot — обновления зависимостей и GitHub Actions (спека §13).
+# Conventional Commits (§13): префиксы commit-message ниже.
+version: 2
+updates:
+  # Python-зависимости из pyproject.toml (ядро + extras).
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+    commit-message:
+      prefix: build
+      prefix-development: chore
+
+  # Версии экшенов в .github/workflows/*.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - ci
+    commit-message:
+      prefix: ci
