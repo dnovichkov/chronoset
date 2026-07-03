@@ -26,15 +26,23 @@
 (:class:`ConflictPolicy`, свойство ``policy``, предикат ``can_add``) фиксируется при
 создании и неизменна: в ``FORBID`` пересечения во входных данных отклоняются уже при
 конструировании (ADR-009), а ``can_add`` отвечает, поместится ли слот без пересечения.
-Запросы (``at``/``overlapping``, Task 14) добавляются в следующей задаче Э3.
 
-Спецификация: docs/spec/chronoset-v1.md §7.2, §4, §6 (ADR-004/005/009), §11, §17.4,
+Равенство (``__eq__``) — по **мультимножеству** span'ов (независимо от порядка добавления)
+**и** ``policy`` (§17.3); сравнение состава — без хеширования (группировка по ``(start, end)``,
+затем ``==``), поэтому работает и при нехешируемых ``data``. Запросы ``at`` (все span'ы,
+содержащие точку) и ``overlapping`` (пересекающие диапазон) сужают кандидатов ``bisect``-ом
+по началам (ADR-007) и, как и трансформации, сверяют awareness аргументов с режимом
+расписания (§17.6). Анализ (``conflicts``/``busy``/``free_slots``) добавляется на Э4.
+
+Спецификация: docs/spec/chronoset-v1.md §7.2, §4, §6 (ADR-004/005/009), §11, §17.3, §17.4,
 §17.6, §10.
 """
 
 from __future__ import annotations
 
+import bisect
 from enum import Enum
+from itertools import groupby
 from typing import TYPE_CHECKING, Generic
 
 from typing_extensions import TypeVar
@@ -135,6 +143,47 @@ def _require_conflict_free(spans: Sequence[Span[Any]]) -> None:
         previous = span
 
 
+def _span_start(span: Span[Any]) -> datetime:
+    """Ключ ``bisect``-поиска кандидатов запросов — начало интервала (ADR-007).
+
+    Хранилище отсортировано по ``(start, end)``, значит и по ``start`` (первый компонент
+    ключа монотонен), поэтому по ``start`` корректно бинарно искать: span'ы, начавшиеся
+    правее точки/окна, гарантированно не попадают в ответ. Уточняющий фильтр по концу —
+    линейный (:meth:`Schedule.at`/:meth:`Schedule.overlapping`).
+    """
+    return span.start
+
+
+def _start_end(span: Span[Any]) -> tuple[datetime, datetime]:
+    """Ключ сортировки и группировки хранилища — ``(start, end)`` по возрастанию (§17.4)."""
+    return (span.start, span.end)
+
+
+def _multiset_equal(left: Sequence[Span[Any]], right: Sequence[Span[Any]]) -> bool:
+    """Сравнить две последовательности span'ов как **мультимножества** через ``==`` (§17.3).
+
+    Сравнение идёт **без хеширования**: каждый элемент ``left`` вычёркивает первое равное
+    (по ``==``) вхождение из копии ``right``; расписания равны по составу, если вычеркнулось
+    всё. Это O(k²) на группу, но применяется лишь к «ничьим» по ``(start, end)`` — обычно
+    группа из одного элемента. Хеширование недопустимо: ``data`` бывает нехешируема (``dict``
+    из acceptance-примера §7.4, §17.2), а :class:`Schedule` span'ы никогда не хеширует.
+
+    Returns:
+        ``True``, если ``left`` — перестановка-с-кратностями ``right`` по ``==``.
+    """
+    if len(left) != len(right):
+        return False
+    remaining: list[Span[Any]] = list(right)
+    for item in left:
+        for index, candidate in enumerate(remaining):
+            if item == candidate:
+                del remaining[index]
+                break
+        else:
+            return False
+    return True
+
+
 class Schedule(Generic[T]):
     """Иммутабельная коллекция-мультимножество ``Span[T]``, отсортированная по ``(start, end)``.
 
@@ -192,7 +241,7 @@ class Schedule(Generic[T]):
         materialized = list(spans)
         _require_uniform_awareness(materialized)
         self._policy = policy
-        self._spans = tuple(sorted(materialized, key=lambda span: (span.start, span.end)))
+        self._spans = tuple(sorted(materialized, key=_start_end))
         if policy is ConflictPolicy.FORBID:
             _require_conflict_free(self._spans)
 
@@ -244,6 +293,50 @@ class Schedule(Generic[T]):
         earliest_start = self._spans[0].start
         latest_end = max(span.end for span in self._spans)
         return (earliest_start, latest_end)
+
+    def __eq__(self, other: object) -> bool:
+        """Вернуть ``True``, если совпадают **мультимножество** span'ов и ``policy`` (§17.3).
+
+        Равенство — по составу с учётом кратностей и **независимо от порядка добавления**
+        (порядок хранения канонизирует лишь ключ ``(start, end)``, но не «ничьи» по нему,
+        §17.4), **плюс** политика конфликтов: учёт ``policy`` делает инвариант
+        ``from_json(to_json(s)) == s`` корректным (политика сериализуется, §8, ADR-009).
+
+        Состав сравнивается **без хеширования** span'ов: оба хранилища уже отсортированы по
+        ``(start, end)``, поэтому равные ключи образуют смежные группы — их выделяет
+        :func:`itertools.groupby`, а внутри группы (обычно из одного элемента) состав
+        сверяется через ``==`` (:func:`_multiset_equal`). Так равенство работает и при
+        нехешируемых ``data`` (``dict``, §17.2). Определение ``__eq__`` делает ``Schedule``
+        нехешируемым (как ``list``) — это ожидаемо: расписание — коллекция, а не ключ.
+
+        Example:
+            >>> from datetime import datetime as dt
+            >>> from chronoset import ConflictPolicy, Schedule, Span
+            >>> a = Span(dt(2026, 7, 3, 9), dt(2026, 7, 3, 10), "x")
+            >>> b = Span(dt(2026, 7, 3, 14), dt(2026, 7, 3, 15), "y")
+            >>> Schedule([a, b]) == Schedule([b, a])  # порядок добавления не важен
+            True
+            >>> Schedule([a]) == Schedule([a], policy=ConflictPolicy.FORBID)  # policy важна
+            False
+        """
+        if self is other:
+            return True
+        if not isinstance(other, Schedule):
+            return NotImplemented
+        if self._policy is not other._policy:
+            return False
+        if len(self._spans) != len(other._spans):
+            return False
+        self_groups = [(key, list(group)) for key, group in groupby(self._spans, key=_start_end)]
+        other_groups = [(key, list(group)) for key, group in groupby(other._spans, key=_start_end)]
+        if len(self_groups) != len(other_groups):
+            return False
+        return all(
+            self_key == other_key and _multiset_equal(self_group, other_group)
+            for (self_key, self_group), (other_key, other_group) in zip(
+                self_groups, other_groups, strict=True
+            )
+        )
 
     def with_span(self, span: Span[T]) -> Schedule[T]:
         """Вернуть новый ``Schedule`` с добавленным ``span`` и той же политикой (§7.2).
@@ -398,6 +491,76 @@ class Schedule(Generic[T]):
             return True
         self._require_argument_awareness(span.start)
         return not any(span.overlaps(existing) for existing in self._spans)
+
+    def at(self, t: datetime) -> list[Span[T]]:
+        """Вернуть **все** span'ы, содержащие точку ``t`` (``start <= t < end``), по порядку (§7.2).
+
+        Полуоткрытость (ADR-001): начало включается, конец — нет, поэтому в момент стыка
+        ``[09,10)``/``[10,11)`` точка ``10:00`` принадлежит только второму span'у. При
+        перекрытии возвращаются **все** совпавшие (в acceptance-примере §7.4 ``at(09:45)``
+        → и Standup, и Design review) — так конфликт виден как данные.
+
+        Кандидаты сужаются :func:`bisect.bisect_right` по началам: span'ы с ``start > t``
+        отсекаются за O(log n) (они заведомо не содержат ``t``), остаток фильтруется
+        :meth:`Span.contains_point` — линейно лишь при сильном перекрытии (ADR-007).
+        Awareness ``t`` сверяется с режимом расписания (§17.6): иначе сравнение naive/aware
+        ``datetime`` дало бы «голый» ``TypeError``. Для пустого расписания режим не
+        зафиксирован — проверка пропускается, результат пуст.
+
+        Raises:
+            TimezoneMismatchError: awareness ``t`` не совпадает с режимом расписания (§17.6).
+
+        Example:
+            >>> from datetime import datetime as dt
+            >>> from chronoset import Schedule, Span
+            >>> s = Schedule([
+            ...     Span(dt(2026, 7, 3, 9), dt(2026, 7, 3, 10), "standup"),
+            ...     Span(dt(2026, 7, 3, 9, 30), dt(2026, 7, 3, 11), "review"),
+            ... ])
+            >>> [sp.data for sp in s.at(dt(2026, 7, 3, 9, 45))]  # оба — конфликт виден
+            ['standup', 'review']
+            >>> [sp.data for sp in s.at(dt(2026, 7, 3, 10))]  # конец standup исключён
+            ['review']
+        """
+        self._require_argument_awareness(t)
+        candidate_stop = bisect.bisect_right(self._spans, t, key=_span_start)
+        return [span for span in self._spans[:candidate_stop] if span.contains_point(t)]
+
+    def overlapping(self, start: datetime, end: datetime) -> list[Span[T]]:
+        """Вернуть span'ы, **пересекающие** диапазон ``[start, end)``, в порядке хранения (§7.2).
+
+        Пересечение — положительное и полуоткрытое (ADR-001): span ``[s, e)`` попадает в
+        ответ ⟺ ``s < end`` и ``start < e``. Смежные к границам диапазона (``e == start``
+        или ``s == end``) **не** пересекают его и не возвращаются — как и в
+        :meth:`Span.overlaps`.
+
+        Кандидаты сужаются :func:`bisect.bisect_left` по началам: span'ы с ``start >= end``
+        отсекаются за O(log n), остаток фильтруется по концу (``start < span.end``) —
+        линейно лишь при сильном перекрытии (ADR-007). Awareness **обоих** аргументов
+        сверяется с режимом расписания (§17.6): иначе сравнение naive/aware дало бы «голый»
+        ``TypeError``. Диапазон трактуется как полуоткрытый ``[start, end)`` (штатно
+        ``start < end``) и как аргумент запроса не обязан быть валидным ``Span``; условие
+        попадания — ровно то же положительное пересечение, что у :meth:`Span.overlaps`.
+
+        Raises:
+            TimezoneMismatchError: awareness ``start`` или ``end`` не совпадает с режимом (§17.6).
+
+        Example:
+            >>> from datetime import datetime as dt
+            >>> from chronoset import Schedule, Span
+            >>> s = Schedule([
+            ...     Span(dt(2026, 7, 3, 9), dt(2026, 7, 3, 10), "standup"),
+            ...     Span(dt(2026, 7, 3, 9, 30), dt(2026, 7, 3, 11), "review"),
+            ... ])
+            >>> [sp.data for sp in s.overlapping(dt(2026, 7, 3, 10, 30), dt(2026, 7, 3, 12))]
+            ['review']
+            >>> s.overlapping(dt(2026, 7, 3, 11), dt(2026, 7, 3, 12))  # смежно к review
+            []
+        """
+        self._require_argument_awareness(start)
+        self._require_argument_awareness(end)
+        candidate_stop = bisect.bisect_left(self._spans, end, key=_span_start)
+        return [span for span in self._spans[:candidate_stop] if start < span.end]
 
     def _require_argument_awareness(self, moment: datetime) -> None:
         """Свериться, что awareness ``moment`` совпадает с режимом непустого расписания (§17.6).

@@ -7,9 +7,12 @@
   единообразия awareness при конструировании реализована и покрыта
   `tests/test_schedule_storage.py` (`::test_mixing_naive_then_aware_raises`,
   `::test_mixing_aware_then_naive_raises`, `::test_different_iana_zones_among_aware_are_allowed`,
-  `::test_empty_schedule_fixes_no_tz_mode`). Проверка **аргументов** запросов/трансформаций
-  (`at`/`overlapping`/`free_slots`/`with_span`) реализуется в Tasks 13–14 в рамках того же
-  контракта.
+  `::test_empty_schedule_fixes_no_tz_mode`). Проверка awareness **аргументов** «добавляющих»
+  трансформаций (`with_span`/`with_spans`/`can_add`) добавлена в Task 13, запросов
+  (`at`/`overlapping`) — в Task 14 (`tests/test_schedule_equality_queries.py`:
+  `::test_at_aware_schedule_naive_arg_raises`, `::test_at_naive_schedule_aware_arg_raises`,
+  `::test_overlapping_aware_schedule_naive_end_raises`, `::test_at_empty_schedule_accepts_any_awareness`).
+  Тот же контракт распространяется на `free_slots(within=...)` на этапе Э4 (Task 17).
 
 ## Контекст
 

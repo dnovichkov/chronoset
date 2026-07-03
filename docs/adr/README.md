@@ -41,8 +41,8 @@
 | [0013](0013-span-hashability.md) | Хешируемость `Span` | §17.2 | Accepted | Task 8 |
 | [0014](0014-allen-relation-table.md) | Таблица Аллена | §17.5 | Accepted | Task 10 |
 | [0015](0015-storage-order-and-ties.md) | Порядок хранения / ничьи | §17.4 | Accepted | Task 11 |
-| [0016](0016-timezones-in-schedule.md) | Таймзоны в `Schedule` | §17.6 | Accepted | Task 11 |
-| `0017` | Равенство `Schedule` | §17.3 | не заведён | Task 14 |
+| [0016](0016-timezones-in-schedule.md) | Таймзоны в `Schedule` | §17.6 | Accepted | Task 11 (+14) |
+| [0017](0017-schedule-equality.md) | Равенство `Schedule` | §17.3 | Accepted | Task 14 |
 
 Файлы `0015…0017` заводятся в задачах, которые реализуют соответствующее решение (см.
 столбец «Заводится/финализируется» и таблицу в плане `docs/plans`).
