@@ -56,14 +56,15 @@
 | # | Вопрос | Источник | Статус | Закрытие |
 |---|---|---|---|---|
 | Q1 | `Span.intersection()` для смежных/непересекающихся интервалов → `None` | §17.7 | Закрыт | Task 7: `tests/test_span_geometry.py::test_intersection_of_adjacent_spans_is_none` (и `..._disjoint_...`); ADR-0002 `Accepted` |
-| Q2 | `free_slots`: порог `min_duration` **включителен** (`>=`); окна обрезаются по границам `within` | §17.7 | Открыт | тестом на Э4 (Task 17) |
+| Q2 | `free_slots`: порог `min_duration` **включителен** (`>=`); окна обрезаются по границам `within` | §17.7 | Закрыт | Task 17: `tests/test_free_slots.py::test_free_slots_min_duration_is_inclusive` (+`..._drops_slot_below_min_duration`, `..._clips_to_within_boundaries`); golden §7.4 `tests/test_acceptance_meeting_room.py::test_free_slots_meeting_room` |
 | Q3 | `busy()`: сливает не только пересекающиеся, но и **смежные** (contiguous) интервалы в единый блок | §17.7 | Закрыт | Task 16: `tests/test_busy.py::test_busy_merges_adjacent_into_single_block` (и `..._blocks_have_positive_gaps_property`) |
 | Q4 | Порядок элементов внутри пары в `conflicts()` — раньше по `(start, end)`, затем второй | §17.7 | Закрыт | Task 15: `tests/test_conflicts.py::test_pair_ordered_earlier_by_start_end_first` (и `::test_conflicts_deterministic_pair_order`); ADR-0008 `Accepted` |
 | Q5 | Пересмотр минимальной версии Python (EOL 3.10 — октябрь 2026) | §14 | Отложен | после релиза (V1.x); связано с ADR-0011 |
 
 Закрыты **Q1** (Task 7, Э1) — семантика `intersection` зафиксирована тестами и ADR-0002;
-**Q4** (Task 15, Э4) — порядок пары в `conflicts()` зафиксирован тестами и ADR-0008; и
-**Q3** (Task 16, Э4) — слияние смежных интервалов в `busy()` зафиксировано тестами.
-На старте (§18) открытых **проектных** вопросов нет — все решения зафиксированы;
-перечисленное выше — либо локальная семантика «под тест» (Q2 закрывается на Э4: Task 17),
-либо осознанно отложенное (Q5).
+**Q4** (Task 15, Э4) — порядок пары в `conflicts()` зафиксирован тестами и ADR-0008;
+**Q3** (Task 16, Э4) — слияние смежных интервалов в `busy()` зафиксировано тестами; и
+**Q2** (Task 17, Э4) — включительность `min_duration` и обрезка окон в `free_slots`
+зафиксированы тестами (плюс golden §7.4). Тем самым **все** пункты семантики «под тест»
+§17.7 закрыты. На старте (§18) открытых **проектных** вопросов нет — все решения
+зафиксированы; единственный оставшийся открытый пункт — осознанно отложенное (Q5).

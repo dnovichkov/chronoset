@@ -15,8 +15,13 @@ ADR-001: смежные ``[09,10)``/``[10,11)`` **не** конфликтуют,
 ``busy`` сливает занятость: пересекающиеся **и смежные** (contiguous) интервалы схлопываются
 в единый непрерывный блок (§17.7) тем же заметающим проходом. Без reducer'а метаданные
 отбрасываются у **всех** блоков (``Schedule[None]``); с reducer'ом слитые комбинируются, а
-одиночные сохраняют свои (§18 №10). Свободные окна (``free_slots``) добавляются в этом же
-модуле в задаче Э4 (Task 17).
+одиночные сохраняют свои (§18 №10).
+
+``free_slots`` возвращает **дополнение** занятости внутри окна ``within``: промежутки
+``[within_start, within_end)``, не покрытые ни одним блоком ``busy`` (границы блоков
+обрезаются по окну, §17.7). Порог ``min_duration`` **включителен** — окна короче порога
+отбрасываются, ровно в порог сохраняются. Вместе с занятостью они дают партицию границ
+``free_slots ∪ (busy ∩ within) = within`` при ``min_duration=None`` (§12.1).
 
 Спецификация: docs/spec/chronoset-v1.md §7.2, §6 (ADR-007), §17.5, §17.7, §18 №10, §12.1.
 """
@@ -32,7 +37,7 @@ from chronoset.span import Span
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
-    from datetime import datetime
+    from datetime import datetime, timedelta
 
 # Дженерик по метаданным — как у ``Span``/``Schedule`` (PEP 696, ADR-010): ``conflicts``
 # возвращает пары исходных span'ов, сохраняя их тип ``T``.
@@ -224,3 +229,69 @@ def busy(
         members, end = current
         blocks.append(_merge_block(members, end, data_reducer))
     return blocks
+
+
+def free_slots(
+    spans: Sequence[Span[Any]],
+    within: tuple[datetime, datetime],
+    min_duration: timedelta | None = None,
+) -> list[Span[None]]:
+    """Вернуть свободные окна внутри ``within`` — дополнение занятости (§7.2, §17.7, §12.1).
+
+    Свободное окно — промежуток внутри ``within = [within_start, within_end)``, не покрытый
+    ни одним блоком занятости. Занятость берётся у :func:`busy`: пересекающиеся **и смежные**
+    интервалы уже слиты в непересекающиеся блоки с зазорами, поэтому смежные ``[09,10)`` и
+    ``[10,11)`` дают единый занятый блок и **не** порождают ложного нулевого зазора на стыке.
+
+    Один линейный проход по блокам занятости ведёт ``cursor`` — правую границу уже покрытой
+    части окна (старт — ``within_start``). Каждый блок **обрезается по окну**
+    (``[max(start, within_start), min(end, within_end))``, §17.7); блоки, не пересекающие окно
+    после обрезки, пропускаются. Если обрезанный блок начинается правее курсора — промежуток
+    ``[cursor, occupied_start)`` свободен; затем курсор сдвигается за конец блока. После всех
+    блоков остаток ``[cursor, within_end)`` (если положителен) — последнее свободное окно. Все
+    окна лежат строго внутри ``within`` (обрезка по границам) и попарно не пересекаются.
+
+    Порог ``min_duration`` **включителен** (§17.7): окно сохраняется ⟺ его длительность
+    ``>= min_duration``; ``None`` не отбрасывает ничего. При ``min_duration=None`` окна и
+    обрезанная занятость дают **партицию** ``within``: ``free_slots ∪ (busy ∩ within) = within``
+    без взаимных пересечений (§12.1). Вырожденное окно (``within_start >= within_end``) → ``[]``.
+
+    Метаданные отброшены (``Span[None]``): свободное время «ничьё», как и в
+    :meth:`Span.intersection`. ``spans`` обязаны быть отсортированы по ``(start, end)``
+    (инвариант хранения ``Schedule``, §17.4); сложность — O(n log n) с уже оплаченной
+    при конструировании ``Schedule`` сортировкой (ADR-007), сам проход линеен.
+
+    Args:
+        spans: span'ы, отсортированные по ``(start, end)`` (хранилище ``Schedule``).
+        within: окно поиска ``[within_start, within_end)``.
+        min_duration: включительный порог длины окна; ``None`` — без фильтра.
+
+    Returns:
+        Свободные окна ``Span[None]`` в порядке ``(start, end)`` — непересекающиеся, внутри окна.
+
+    Example:
+        >>> from datetime import datetime
+        >>> from chronoset import Span
+        >>> from chronoset.algorithms import free_slots
+        >>> meeting = Span(datetime(2026, 7, 3, 10), datetime(2026, 7, 3, 11), "sync")
+        >>> within = (datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 12))
+        >>> [(f.start.hour, f.end.hour) for f in free_slots([meeting], within)]
+        [(9, 10), (11, 12)]
+    """
+    within_start, within_end = within
+    slots: list[Span[None]] = []
+    cursor = within_start
+    for block in busy(spans):
+        occupied_start = max(block.start, within_start)
+        occupied_end = min(block.end, within_end)
+        if occupied_start >= occupied_end:
+            # Блок не пересекает окно (целиком вне ``within`` либо обнулился обрезкой).
+            continue
+        if cursor < occupied_start:
+            slots.append(Span(cursor, occupied_start))
+        cursor = max(cursor, occupied_end)
+    if cursor < within_end:
+        slots.append(Span(cursor, within_end))
+    if min_duration is not None:
+        slots = [slot for slot in slots if slot.duration >= min_duration]
+    return slots

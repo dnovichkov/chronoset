@@ -34,8 +34,9 @@
 по началам (ADR-007) и, как и трансформации, сверяют awareness аргументов с режимом
 расписания (§17.6). Анализ конфликтов (``conflicts``/``is_conflict_free``) и слияние
 занятости (``busy``: сливает пересекающиеся **и** смежные блоки, метаданные — по §18 №10)
-— заметающей прямой над отсортированным хранилищем (ADR-007, O(n log n)); свободные окна
-(``free_slots``) добавляются на Э4 (Task 17).
+— заметающей прямой над отсортированным хранилищем (ADR-007, O(n log n)). Свободные окна
+(``free_slots``) — **дополнение** занятости внутри окна ``within``: границы обрезаются по
+окну, порог ``min_duration`` включителен (§17.7), метаданные отброшены (``Span[None]``).
 
 Спецификация: docs/spec/chronoset-v1.md §7.2, §4, §6 (ADR-004/005/009), §11, §17.3, §17.4,
 §17.6, §10.
@@ -56,7 +57,7 @@ from chronoset.span import Span, _is_aware
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Sequence
-    from datetime import datetime
+    from datetime import datetime, timedelta
     from typing import Any
 
 # PEP 696: умолчание ``None`` даёт вывод ``Schedule() -> Schedule[None]`` под
@@ -673,6 +674,56 @@ class Schedule(Generic[T]):
         if data_reducer is None:
             return Schedule(algorithms.busy(self._spans), policy=self._policy)
         return Schedule(algorithms.busy(self._spans, data_reducer), policy=self._policy)
+
+    def free_slots(
+        self,
+        within: tuple[datetime, datetime],
+        min_duration: timedelta | None = None,
+    ) -> list[Span[None]]:
+        """Вернуть свободные окна внутри ``within`` — дополнение занятости (§7.2, §7.4, §17.7).
+
+        Проекция-дополнение к :meth:`busy` (§1): делегирует заметающей прямой
+        :func:`chronoset.algorithms.free_slots` над отсортированным хранилищем (§17.4).
+        Возвращает промежутки окна ``within = [within_start, within_end)``, не покрытые ни
+        одним блоком занятости. Занятость сливает пересекающиеся **и смежные** интервалы,
+        поэтому смежные брони не создают ложного зазора на стыке; границы блоков обрезаются
+        по окну (§17.7). Порог ``min_duration`` **включителен** (длительность окна
+        ``>= min_duration``); ``None`` не отбрасывает ничего. Свободное время «ничьё» —
+        метаданные отброшены (``Span[None]``), как и в :meth:`Span.intersection`.
+
+        При ``min_duration=None`` свободные окна и обрезанная занятость образуют партицию
+        ``within`` (``free_slots ∪ (busy ∩ within) = within``, §12.1). Полностью занятое окно
+        → ``[]``; пустое расписание → весь ``within`` одним окном. Awareness **обоих** концов
+        ``within`` сверяется с режимом расписания (§17.6): несовпадение →
+        :class:`TimezoneMismatchError`, а не «голый» ``TypeError`` из сравнения ``datetime``.
+        Исходное расписание не мутирует (иммутабельность, ADR-002).
+
+        Args:
+            within: окно ``[within_start, within_end)``, в котором ищутся свободные промежутки.
+            min_duration: включительный порог длины окна; ``None`` — без фильтра.
+
+        Returns:
+            Свободные окна ``Span[None]`` в порядке ``(start, end)`` — непересекающиеся, в окне.
+
+        Raises:
+            TimezoneMismatchError: awareness конца ``within`` не совпадает с режимом (§17.6).
+
+        Example:
+            >>> from datetime import datetime as dt, timedelta
+            >>> from chronoset import Schedule, Span
+            >>> s = Schedule([
+            ...     Span(dt(2026, 6, 8, 9), dt(2026, 6, 8, 10), "Standup"),
+            ...     Span(dt(2026, 6, 8, 9, 30), dt(2026, 6, 8, 11), "Design review"),
+            ...     Span(dt(2026, 6, 8, 14), dt(2026, 6, 8, 15), "1:1"),
+            ... ])
+            >>> window = (dt(2026, 6, 8, 9), dt(2026, 6, 8, 18))
+            >>> [(f.start.hour, f.end.hour) for f in s.free_slots(window, timedelta(minutes=30))]
+            [(11, 14), (15, 18)]
+        """
+        within_start, within_end = within
+        self._require_argument_awareness(within_start)
+        self._require_argument_awareness(within_end)
+        return algorithms.free_slots(self._spans, within, min_duration)
 
     def _require_argument_awareness(self, moment: datetime) -> None:
         """Свериться, что awareness ``moment`` совпадает с режимом непустого расписания (§17.6).
