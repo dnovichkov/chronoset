@@ -1,0 +1,49 @@
+# --- Python (backend) ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- Node / frontend ---
+node_modules/
+dist/
+.vite/
+coverage/
+# Инкрементальный кэш сборки TypeScript (tsc -b) — артефакт, не исходник.
+*.tsbuildinfo
+
+# --- Playwright (E2E-артефакты) ---
+playwright-report/
+test-results/
+blob-report/
+.playwright/
+
+# --- CI (локальная валидация .gitlab-ci.yml без раннера) ---
+# gitlab-ci-local складывает сюда кэш/артефакты при `--list`/прогоне — транзитное, не исходник.
+.gitlab-ci-local/
+
+# --- Секреты и окружение (в репозитории только *.env.example) ---
+.env
+.env.*
+!.env.example
+
+# --- Локальные docker-compose override'ы (не коммитятся; Task 18/20) ---
+# itest-override снимает host-bind портов под занятый локальный порт backend — среда-зависимый,
+# держится локально (план Этапа 1 объявляет его некоммитимым; правило это обеспечивает).
+infra/docker-compose.itest.yml
+infra/docker-compose.*.local.yml
+
+# --- База данных (том Postgres) ---
+pgdata/
+
+# --- ОС и редакторы ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
