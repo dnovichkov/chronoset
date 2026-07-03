@@ -32,7 +32,9 @@
 затем ``==``), поэтому работает и при нехешируемых ``data``. Запросы ``at`` (все span'ы,
 содержащие точку) и ``overlapping`` (пересекающие диапазон) сужают кандидатов ``bisect``-ом
 по началам (ADR-007) и, как и трансформации, сверяют awareness аргументов с режимом
-расписания (§17.6). Анализ (``conflicts``/``busy``/``free_slots``) добавляется на Э4.
+расписания (§17.6). Анализ конфликтов (``conflicts``/``is_conflict_free``) — заметающей
+прямой над отсортированным хранилищем (ADR-007, O(n log n + k)); слияние занятости
+(``busy``) и свободные окна (``free_slots``) добавляются на Э4 (Tasks 16–17).
 
 Спецификация: docs/spec/chronoset-v1.md §7.2, §4, §6 (ADR-004/005/009), §11, §17.3, §17.4,
 §17.6, §10.
@@ -47,6 +49,7 @@ from typing import TYPE_CHECKING, Generic
 
 from typing_extensions import TypeVar
 
+from chronoset import algorithms
 from chronoset.exceptions import ConflictError, TimezoneMismatchError
 from chronoset.span import Span, _is_aware
 
@@ -561,6 +564,56 @@ class Schedule(Generic[T]):
         self._require_argument_awareness(end)
         candidate_stop = bisect.bisect_left(self._spans, end, key=_span_start)
         return [span for span in self._spans[:candidate_stop] if start < span.end]
+
+    def conflicts(self) -> list[tuple[Span[T], Span[T]]]:
+        """Вернуть все пары **пересекающихся** span'ов расписания (§7.2, ADR-007).
+
+        Делегирует заметающей прямой :func:`chronoset.algorithms.conflicts` над
+        отсортированным хранилищем (§17.4). Каждая пара — ``(earlier, later)``, раньше по
+        ``(start, end)`` первым (§17.7); смежные интервалы не конфликтуют (полуоткрытость,
+        ADR-001), а два **разных** равных вхождения — конфликтуют (мультимножество, ADR-004).
+        Порядок пар детерминирован (по ``earlier``, затем ``later``), что фиксирует golden-вывод
+        (§7.4). Сложность — O(n log n + k) по числу пар ``k``, без квадратичного перебора (ADR-007).
+
+        Example:
+            >>> from datetime import datetime as dt
+            >>> from chronoset import Schedule, Span
+            >>> s = Schedule([
+            ...     Span(dt(2026, 7, 3, 9), dt(2026, 7, 3, 10), "standup"),
+            ...     Span(dt(2026, 7, 3, 9, 30), dt(2026, 7, 3, 11), "review"),
+            ...     Span(dt(2026, 7, 3, 14), dt(2026, 7, 3, 15), "1:1"),
+            ... ])
+            >>> [(a.data, b.data) for a, b in s.conflicts()]
+            [('standup', 'review')]
+        """
+        return algorithms.conflicts(self._spans)
+
+    def is_conflict_free(self) -> bool:
+        """Вернуть ``True``, если в расписании нет ни одного пересечения (§7.2, §12.1).
+
+        Делегирует линейной проверке :func:`chronoset.algorithms.is_conflict_free` над
+        отсортированным хранилищем. Смежные интервалы пересечением не считаются
+        (полуоткрытость, ADR-001). Для ``policy=FORBID`` результат всегда ``True`` по
+        построению (инвариант ADR-009), но метод проверяет состав напрямую и от политики
+        не зависит.
+
+        Example:
+            >>> from datetime import datetime as dt
+            >>> from chronoset import Schedule, Span
+            >>> adjacent = Schedule([
+            ...     Span(dt(2026, 7, 3, 9), dt(2026, 7, 3, 10)),
+            ...     Span(dt(2026, 7, 3, 10), dt(2026, 7, 3, 11)),
+            ... ])
+            >>> adjacent.is_conflict_free()  # смежные — бесконфликтно
+            True
+            >>> overlapping = Schedule([
+            ...     Span(dt(2026, 7, 3, 9), dt(2026, 7, 3, 11)),
+            ...     Span(dt(2026, 7, 3, 10), dt(2026, 7, 3, 12)),
+            ... ])
+            >>> overlapping.is_conflict_free()
+            False
+        """
+        return algorithms.is_conflict_free(self._spans)
 
     def _require_argument_awareness(self, moment: datetime) -> None:
         """Свериться, что awareness ``moment`` совпадает с режимом непустого расписания (§17.6).
