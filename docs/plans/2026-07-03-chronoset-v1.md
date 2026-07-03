@@ -405,11 +405,11 @@
 
 **Спец:** docs/spec/chronoset-v1.md — §16.1, §12.1, §12.3, §7.4
 
-- [ ] проверить, что реализован весь scope §16.1 «V1.0» и **ничего** из отложенного V1.x/V2 не просочилось (pandas/iCal/интервальное дерево/`Builder`/дженерик позиции/мгновенные интервалы/`clip`)
-- [ ] прогнать полный набор тестов + все property-инварианты §12.1 + acceptance/golden §7.4 (§12.3) — зелёное
-- [ ] проверить агрегированное покрытие ядра (`span,schedule,algorithms,relations,serialization`) **≥95%**
-- [ ] прогнать `mypy --strict` по всему пакету и `ruff check` + `ruff format --check` — без замечаний
-- [ ] финальная фиксация: журнал вопросов закрыт либо содержит только осознанно отложенное; переместить план в `docs/plans/completed/` (ralphex делает это автоматически)
+- [x] проверить, что реализован весь scope §16.1 «V1.0» и **ничего** из отложенного V1.x/V2 не просочилось (pandas/iCal/интервальное дерево/`Builder`/дженерик позиции/мгновенные интервалы/`clip`) *(весь операционный набор на месте: `conflicts`/`is_conflict_free`/`busy`/`free_slots`/`at`/`overlapping`/`filter`/`relation` + хранение/трансформации/policy/JSON/`expand`. Отложенное отсутствует: grep по pandas/IntervalIndex/ical/intervaltree/Builder/clip/workalendar пуст (единственные вхождения «RFC 5545 RRULE» в `recurrence.py` — легитимный вход повторений); мгновенные интервалы запрещены инвариантом `end > start` в `Span.__post_init__`; позиция — только `datetime` (`start`/`end: datetime`, дженерик лишь по `T`, ADR-003); `expand` без параметра `clip` — отложен в V1.x (комментарий в `recurrence.py`))*
+- [x] прогнать полный набор тестов + все property-инварианты §12.1 + acceptance/golden §7.4 (§12.3) — зелёное *(453 passed, 0 skipped; golden §7.4 — `tests/test_acceptance_meeting_room.py` 5/5 PASSED дословно: `free_slots`→`[11–14)`,`[15–18)`, конфликт Standup×Design review, `at(09:45)`→оба, backend-`filter`, FORBID; 36 Hypothesis-`@given` property-тестов §12.1 в 13 файлах — идемпотентность `busy`, симметрия `conflicts`, партиция `free_slots`, «ровно одно из 13» Аллена, round-trip JSON, равенство `Schedule` независимо от порядка)*
+- [x] проверить агрегированное покрытие ядра (`span,schedule,algorithms,relations,serialization`) **≥95%** *(агрегат по 5 core-модулям = 100%, branch-coverage; `--cov-fail-under=95` пройден: span 100%, schedule 100%, algorithms 100%, relations 100%, serialization 100%)*
+- [x] прогнать `mypy --strict` по всему пакету и `ruff check` + `ruff format --check` — без замечаний *(`mypy --strict`: Success, no issues in 30 source files; `ruff check`: All checks passed; `ruff format --check`: 30 files already formatted)*
+- [x] финальная фиксация: журнал вопросов закрыт либо содержит только осознанно отложенное; переместить план в `docs/plans/completed/` (ralphex делает это автоматически) *(журнал `docs/adr/README.md`: Q1–Q4 (§17.7) закрыты тестами/ADR, единственный открытый Q5 — осознанно отложенный пересмотр min Python в V1.x, не блокер; все 17 ADR `0001…0017` — `Accepted`. Перемещение плана в `docs/plans/completed/` выполняет внешний цикл ralphex автоматически)*
 
 ## Technical Details
 
