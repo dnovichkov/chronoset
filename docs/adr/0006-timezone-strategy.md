@@ -7,7 +7,10 @@
   awareness по всему `Schedule` реализована (`tests/test_schedule_storage.py` —
   `::test_mixing_naive_then_aware_raises`, `::test_different_iana_zones_among_aware_are_allowed`).
   Детали контракта на уровне `Schedule` вынесены в [ADR-0016](0016-timezones-in-schedule.md)
-  (§17.6); DST-корректная настенная семантика `expand` (§10.3) уточняется в Task 21 (Э6).
+  (§17.6). DST-корректная настенная семантика `expand` (§10.3) закреплена в Task 21 (Э6):
+  `tests/test_recurrence_dst.py` — сохранение настенных 09:00 через весенний/осенний
+  переход Europe/Amsterdam (смещение CET↔CEST) и вхождение, пересекающее переход
+  (настенная длительность = `duration`, абсолютная отличается).
 
 ## Контекст
 
