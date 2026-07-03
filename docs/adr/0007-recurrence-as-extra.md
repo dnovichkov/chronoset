@@ -1,12 +1,19 @@
 # ADR-0007: Повторения — опциональный extra `[recurrence]`, в составе релиза V1.0
 
-- **Статус:** Proposed
+- **Статус:** Accepted
 - **Дата:** 2026-07-03
-- **Источник спецификации:** `docs/spec/chronoset-v1.md` §6 (решение **ADR-006**), §9
-- **Финализация:** переводится в `Accepted` в Task 20 (ядро `expand`).
-
-> Заготовка (`Proposed`). Решение зафиксировано спекой; ADR доводится до `Accepted`
-> вместе с реализацией `recurrence.py`.
+- **Источник спецификации:** `docs/spec/chronoset-v1.md` §6 (решение **ADR-006**), §9, §5
+- **Финализация:** переведён в `Accepted` в Task 20 (этап Э6): ядро `expand()`
+  реализовано в `src/chronoset/recurrence.py` как обёртка над `dateutil.rrule` с
+  **ленивым** импортом (dateutil тянется лишь при вызове, ядро остаётся без зависимости).
+  Покрыто `tests/test_recurrence_core.py`: разворачивание строки RRULE и готового
+  `rruleset` (`::test_expand_accepts_rruleset_and_honors_exdate`); обязательный предел
+  материализации (`::test_expand_unbounded_rule_without_limit_raises_recurrence_error`);
+  понятная ошибка при отсутствии extra
+  (`::test_expand_without_dateutil_raises_recurrence_error_with_hint`); политика результата
+  `ALLOW`/`FORBID` (`::test_expand_forbid_policy_rejects_overlapping_occurrences`). Граница
+  «ядро без dateutil» защищена CI-job «core-only» (`-m "not recurrence"`). DST-семантика и
+  окно `within` по пересечению доводятся в Task 21.
 
 ## Контекст
 

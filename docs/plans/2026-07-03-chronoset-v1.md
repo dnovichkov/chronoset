@@ -353,11 +353,11 @@
 
 **Спец:** docs/spec/chronoset-v1.md — §9, §6 (ADR-006), §11, §5
 
-- [ ] написать тесты (Red): базовый `expand("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", dtstart, duration, data, within)` → `Schedule[dict]` с по одному `Span` на вхождение; принимает и строку RRULE, и готовый `dateutil.rrule.rruleset` (EXDATE/RDATE)
-- [ ] написать тесты границ и ошибок: бесконечное правило без `within`/`count` → `RecurrenceError` (§9); ленивый импорт — при отсутствии `python-dateutil` понятная ошибка с подсказкой `pip install chronoset[recurrence]` (§5); параметр `policy` по умолчанию `ALLOW`, `policy=FORBID` при пересечении вхождений → `ConflictError` (§9)
-- [ ] реализовать `expand(rule, *, dtstart, duration, data=None, within=None, count=None, policy=ALLOW)`: материализация точек rrule в `Span` с длительностью и метаданными; ленивый импорт dateutil
-- [ ] зафиксировать ADR `0007` (спека ADR-006 recurrence как extra) → `Accepted`
-- [ ] прогнать `pytest --cov` (ядро ≥95%) + `mypy --strict` + `ruff` — зелёное перед следующей задачей
+- [x] написать тесты (Red): базовый `expand("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", dtstart, duration, data, within)` → `Schedule[dict]` с по одному `Span` на вхождение; принимает и строку RRULE, и готовый `dateutil.rrule.rruleset` (EXDATE/RDATE)
+- [x] написать тесты границ и ошибок: бесконечное правило без `within`/`count` → `RecurrenceError` (§9); ленивый импорт — при отсутствии `python-dateutil` понятная ошибка с подсказкой `pip install chronoset[recurrence]` (§5); параметр `policy` по умолчанию `ALLOW`, `policy=FORBID` при пересечении вхождений → `ConflictError` (§9)
+- [x] реализовать `expand(rule, *, dtstart, duration, data=None, within=None, count=None, policy=ALLOW)`: материализация точек rrule в `Span` с длительностью и метаданными; ленивый импорт dateutil
+- [x] зафиксировать ADR `0007` (спека ADR-006 recurrence как extra) → `Accepted`
+- [x] прогнать `pytest --cov` (ядро ≥95%) + `mypy --strict` + `ruff` — зелёное перед следующей задачей
 
 ### Task 21: [Э6] DST и семантика окна `within` по пересечению (критерий готовности Э6)
 

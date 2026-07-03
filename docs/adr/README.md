@@ -32,7 +32,7 @@
 | [0004](0004-datetime-only-position.md) | Позиция — только `datetime` | §6 ADR-003 | Accepted | Task 6 |
 | [0005](0005-multiset-not-set.md) | Мультимножество, не множество | §6 ADR-004 | Accepted | Task 11 |
 | [0006](0006-timezone-strategy.md) | Стратегия таймзон | §6 ADR-005 | Accepted | Task 11 (+21) |
-| [0007](0007-recurrence-as-extra.md) | Повторения — extra `[recurrence]` | §6 ADR-006 | Proposed | Task 20 |
+| [0007](0007-recurrence-as-extra.md) | Повторения — extra `[recurrence]` | §6 ADR-006 | Accepted | Task 20 |
 | [0008](0008-sweep-line-no-quadratic.md) | sweep-line, без O(n²) | §6 ADR-007 | Accepted | Task 15 |
 | [0009](0009-license-mit.md) | Лицензия MIT | §6 ADR-008 | Accepted | Task 1 |
 | [0010](0010-conflict-policy-on-schedule.md) | Политика конфликтов на `Schedule` | §6 ADR-009 | Accepted | Task 12 |
