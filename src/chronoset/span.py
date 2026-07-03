@@ -17,8 +17,9 @@ PEP 696 (``typing_extensions.TypeVar``, ADR-010), поэтому ``Span(a, b)`` 
 метаданных (``with_data``) реализованы здесь по полуоткрытой семантике (ADR-001):
 смежные ``[09,10)``/``[10,11)`` **не** пересекаются, но стыкуются. Равенство и хеш —
 поведение frozen dataclass по умолчанию (контракт кортежа полей ``(start, end, data)``,
-§17.1–17.2). Отношения Аллена (``relation``) и сериализация (``to_dict``/``from_dict``)
-добавляются в задачах Э2/Э5.
+§17.1–17.2). Отношения Аллена (``relation``) заданы таблицей §17.5. Сериализация
+(``to_dict``/``from_dict``, §8) делегирует в :mod:`chronoset.serialization`
+(ленивый импорт рвёт цикл): ISO 8601 со смещением для aware, без — для naive.
 
 Спецификация: docs/spec/chronoset-v1.md §7.1, §4, §6 (ADR-001…003, ADR-010), §17.6.
 """
@@ -274,18 +275,56 @@ class Span(Generic[T]):
     def to_dict(self, data_encoder: Callable[[T], Any] | None = None) -> dict[str, Any]:
         """Сериализовать span в JSON-совместимый ``dict`` (§8).
 
-        ``data_encoder`` кодирует не-JSON-точные ``data``. Заглушка: полная
-        реализация — этап Э5 (Task 18).
+        ``start``/``end`` пишутся как ISO 8601: со смещением для aware, без — для naive
+        (awareness восстанавливается обратным :meth:`from_dict`). ``data`` попадает в
+        словарь как есть — она обязана быть JSON-совместимой; для прочих типов передайте
+        ``data_encoder``, кодирующий ``data`` в JSON-точное значение.
+
+        Args:
+            data_encoder: необязательный кодировщик не-JSON-точных ``data``.
+
+        Returns:
+            Словарь ``{"start", "end", "data"}`` (§8).
+
+        Example:
+            >>> from datetime import datetime
+            >>> span = Span(datetime(2026, 6, 8, 9), datetime(2026, 6, 8, 10), {"id": 7})
+            >>> span.to_dict()
+            {'start': '2026-06-08T09:00:00', 'end': '2026-06-08T10:00:00', 'data': {'id': 7}}
         """
-        raise NotImplementedError("Span.to_dict реализуется на этапе Э5 (Task 18)")
+        # Ленивый импорт рвёт цикл span↔serialization: ``serialization`` тянет ``Span``
+        # на верхнем уровне, поэтому ``span`` не должен импортировать его при загрузке.
+        from chronoset.serialization import span_to_dict
+
+        return span_to_dict(self, data_encoder)
 
     @classmethod
     def from_dict(
         cls, d: dict[str, Any], data_decoder: Callable[[Any], T] | None = None
     ) -> Span[T]:
-        """Восстановить span из ``dict`` (§8), обратно к :meth:`to_dict`.
+        """Восстановить span из ``dict`` (§8), обратный к :meth:`to_dict`.
 
-        ``data_decoder`` декодирует ``data`` не-JSON-точных типов. Заглушка: полная
-        реализация — этап Э5 (Task 18).
+        ``start``/``end`` парсятся из ISO 8601 (:func:`datetime.datetime.fromisoformat`),
+        awareness сохраняется: строка со смещением → aware, без — naive. ``data`` берётся
+        как есть (отсутствие ключа → ``None``); для не-JSON-точных типов передайте
+        ``data_decoder``, парный к ``data_encoder`` из :meth:`to_dict`.
+
+        Args:
+            d: словарь ``{"start", "end", "data"}`` (см. :meth:`to_dict`).
+            data_decoder: необязательный декодер ``data``.
+
+        Returns:
+            Восстановленный ``Span[T]``.
+
+        Example:
+            >>> d = {"start": "2026-06-08T09:00:00+02:00",
+            ...      "end": "2026-06-08T10:00:00+02:00", "data": {"label": "Standup"}}
+            >>> restored = Span.from_dict(d)
+            >>> restored.data
+            {'label': 'Standup'}
+            >>> restored.start.utcoffset()
+            datetime.timedelta(seconds=7200)
         """
-        raise NotImplementedError("Span.from_dict реализуется на этапе Э5 (Task 18)")
+        from chronoset.serialization import span_from_dict
+
+        return span_from_dict(d, data_decoder)

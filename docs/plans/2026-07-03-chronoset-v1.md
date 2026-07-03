@@ -328,10 +328,10 @@
 
 **Спец:** docs/spec/chronoset-v1.md — §7.1, §8
 
-- [ ] написать тесты (Red): round-trip aware-`Span` (ISO 8601 **со смещением**); round-trip naive-`Span` (без смещения) — awareness сохраняется
-- [ ] написать тесты `data`: сериализация «как есть» для JSON-точных `data`; парные `data_encoder`/`data_decoder` для прочих типов (§8)
-- [ ] реализовать `Span.to_dict(data_encoder=None)` и `Span.from_dict(d, data_decoder=None)` (§7.1)
-- [ ] прогнать `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей
+- [x] написать тесты (Red): round-trip aware-`Span` (ISO 8601 **со смещением**); round-trip naive-`Span` (без смещения) — awareness сохраняется
+- [x] написать тесты `data`: сериализация «как есть» для JSON-точных `data`; парные `data_encoder`/`data_decoder` для прочих типов (§8)
+- [x] реализовать `Span.to_dict(data_encoder=None)` и `Span.from_dict(d, data_decoder=None)` (§7.1)
+- [x] прогнать `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей
 
 ### Task 19: [Э5] `Schedule.to_json` / `from_json` + round-trip property (критерий готовности Э5)
 

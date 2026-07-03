@@ -97,16 +97,3 @@ def test_span_exported_from_public_facade() -> None:
     """``Span`` доступен через публичный фасад ``chronoset`` и объявлен в ``__all__`` (§5)."""
     assert hasattr(chronoset, "Span")
     assert "Span" in chronoset.__all__
-
-
-def test_to_dict_is_stub_until_stage_5() -> None:
-    """``to_dict`` — сигнатура-заглушка; полная реализация на Э5 (Task 18)."""
-    span = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 10))
-    with pytest.raises(NotImplementedError):
-        span.to_dict()
-
-
-def test_from_dict_is_stub_until_stage_5() -> None:
-    """``from_dict`` — сигнатура-заглушка; полная реализация на Э5 (Task 18)."""
-    with pytest.raises(NotImplementedError):
-        Span.from_dict({})
