@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, Any, Generic, cast
 from typing_extensions import TypeVar
 
 from chronoset.exceptions import InvalidSpanError, TimezoneMismatchError
+from chronoset.relations import AllenRelation
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -53,6 +54,38 @@ def _is_aware(moment: datetime) -> bool:
     определённое смещение. Используется для проверки согласованности полей ``Span``.
     """
     return moment.tzinfo is not None and moment.tzinfo.utcoffset(moment) is not None
+
+
+def _cmp(left: datetime, right: datetime) -> int:
+    """Трёхзначное сравнение моментов: ``-1`` / ``0`` / ``+1`` (замена ``cmp`` из Py2).
+
+    Нужно, чтобы свести отношение Аллена при пересечении к паре знаков
+    ``(начала, концы)`` — ключу :data:`_OVERLAP_RELATION`.
+    """
+    if left < right:
+        return -1
+    if left > right:
+        return 1
+    return 0
+
+
+# Матрица отношений §17.5 для **положительно пересекающихся** интервалов: ключ —
+# ``(знак(a1−b1), знак(a2−b2))``, значение — отношение ``A.relation(B)``. Ровно девять
+# клеток, и это не совпадение: столько же отношений, для которых ``overlaps`` истинно,
+# а при пересечении отношение полностью определяется взаимным порядком начал и концов.
+# Четыре «краевых» отношения (BEFORE/MEETS/MET_BY/AFTER) сюда не попадают — они
+# отсекаются проверками стыка раньше (см. :meth:`Span.relation`).
+_OVERLAP_RELATION: dict[tuple[int, int], AllenRelation] = {
+    (-1, -1): AllenRelation.OVERLAPS,
+    (-1, 0): AllenRelation.FINISHED_BY,
+    (-1, 1): AllenRelation.CONTAINS,
+    (0, -1): AllenRelation.STARTS,
+    (0, 0): AllenRelation.EQUALS,
+    (0, 1): AllenRelation.STARTED_BY,
+    (1, -1): AllenRelation.DURING,
+    (1, 0): AllenRelation.FINISHES,
+    (1, 1): AllenRelation.OVERLAPPED_BY,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,6 +217,43 @@ class Span(Generic[T]):
         if start < end:
             return Span(start, end)
         return None
+
+    def relation(self, other: Span[Any]) -> AllenRelation:
+        """Вернуть отношение Аллена ``self`` к ``other`` — ровно одно из 13 (§17.5).
+
+        Для ``A = [a1, a2)`` и ``B = [b1, b2)`` результат вычисляется строго по таблице
+        §17.5. Полуоткрытость (ADR-001) делает смежность **отдельным** отношением:
+        ``[09,10)`` к ``[10,11)`` — это ``MEETS`` (стык), а не пересечение. Обратно
+        ``other.relation(self)``: ``a.relation(b).inverse == b.relation(a)``.
+
+        Четыре «краевых» отношения (``BEFORE``/``MEETS``/``MET_BY``/``AFTER``) — ровно
+        те, при которых :meth:`overlaps` ложно; они отсекаются проверками стыка. Все
+        остальные девять означают положительное пересечение и однозначно определяются
+        знаками сравнения начал и концов (:data:`_OVERLAP_RELATION`).
+
+        Example:
+            >>> a = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 11))
+            >>> b = Span(datetime(2026, 7, 3, 10), datetime(2026, 7, 3, 12))
+            >>> a.relation(b)
+            <AllenRelation.OVERLAPS: 'overlaps'>
+            >>> b.relation(a)
+            <AllenRelation.OVERLAPPED_BY: 'overlapped_by'>
+            >>> a.relation(Span(datetime(2026, 7, 3, 11), datetime(2026, 7, 3, 12)))
+            <AllenRelation.MEETS: 'meets'>
+        """
+        # Непересекающиеся случаи (overlaps ложно) — по стыку концов/начал.
+        if self.end < other.start:
+            return AllenRelation.BEFORE
+        if self.end == other.start:
+            return AllenRelation.MEETS
+        if self.start > other.end:
+            return AllenRelation.AFTER
+        if self.start == other.end:
+            return AllenRelation.MET_BY
+        # Здесь гарантировано положительное пересечение: отношение задаётся знаками
+        # (start−start, end−end). Ключ всегда попадает в матрицу — все девять клеток
+        # определены, поэтому лукап безопасен без запасной ветви.
+        return _OVERLAP_RELATION[(_cmp(self.start, other.start), _cmp(self.end, other.end))]
 
     def with_data(self, data: U) -> Span[U]:
         """Вернуть копию span'а с новыми метаданными ``data`` типа ``U`` (§7.1).
