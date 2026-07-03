@@ -16,10 +16,15 @@
 ``TypeError`` вместо доменной ошибки. У пустого расписания режим tz ещё не зафиксирован.
 
 Иммутабельность (ADR-002) — структурная (``__slots__`` + отсутствие мутаторов):
-трансформации (``with_span``/``without``/``filter``, Task 13) возвращают новый
-``Schedule``. Политика конфликтов (:class:`ConflictPolicy`, свойство ``policy``,
-предикат ``can_add``) фиксируется при создании и неизменна: в режиме ``FORBID``
-пересечения во входных данных отклоняются :class:`ConflictError` уже при
+трансформации (``with_span``/``with_spans``/``without``/``filter``) возвращают **новый**
+``Schedule`` с той же политикой, не меняя исходный. ``with_span``/``with_spans`` —
+«добавляющие»: в режиме ``FORBID`` пересечение отклоняется :class:`ConflictError`
+(``with_spans`` — атомарно, всё-или-ничего), исходное расписание неизменно.
+``without``/``filter`` — «вычитающие»: от политики не зависят (подмножество
+бесконфликтного расписания бесконфликтно); ``without`` удаляет **все** равные вхождения
+(§17.1, §18 №11), ``filter`` отбирает по предикату. Политика конфликтов
+(:class:`ConflictPolicy`, свойство ``policy``, предикат ``can_add``) фиксируется при
+создании и неизменна: в ``FORBID`` пересечения во входных данных отклоняются уже при
 конструировании (ADR-009), а ``can_add`` отвечает, поместится ли слот без пересечения.
 Запросы (``at``/``overlapping``, Task 14) добавляются в следующей задаче Э3.
 
@@ -38,7 +43,7 @@ from chronoset.exceptions import ConflictError, TimezoneMismatchError
 from chronoset.span import Span, _is_aware
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator, Sequence
+    from collections.abc import Callable, Iterable, Iterator, Sequence
     from datetime import datetime
     from typing import Any
 
@@ -240,6 +245,126 @@ class Schedule(Generic[T]):
         latest_end = max(span.end for span in self._spans)
         return (earliest_start, latest_end)
 
+    def with_span(self, span: Span[T]) -> Schedule[T]:
+        """Вернуть новый ``Schedule`` с добавленным ``span`` и той же политикой (§7.2).
+
+        Исходное расписание не мутирует (иммутабельность, ADR-002): результат — отдельный
+        экземпляр, span встаёт на своё место в порядке ``(start, end)`` (§17.4). В режиме
+        ``FORBID`` пересечение с любым уже присутствующим span'ом отклоняется
+        :class:`ConflictError` — добавляемый span здесь всегда ``incoming``, найденный
+        существующий — ``existing`` (семантика добавления, а не сортировки); исходный
+        ``Schedule`` при отклонении остаётся неизменным. В ``ALLOW`` пересечения допускаются
+        (мультимножество, ADR-004). Предикат-двойник — :meth:`can_add`: в ``FORBID``
+        ``can_add(span)`` истинно ⟺ ``with_span(span)`` не бросит (§12.1).
+
+        Awareness ``span`` сверяется с режимом расписания (§17.6): несовпадение →
+        :class:`TimezoneMismatchError`, а не «голый» ``TypeError``. Проверка на пересечение
+        для ``FORBID`` явная (даёт корректный ``incoming``), после чего расписание
+        пересобирается конструктором — он же ловит awareness в ``ALLOW`` и восстанавливает
+        порядок хранения.
+
+        Raises:
+            ConflictError: ``policy=FORBID`` и ``span`` пересекает существующий (§11).
+            TimezoneMismatchError: awareness ``span`` не совпадает с режимом (§17.6).
+
+        Example:
+            >>> from datetime import datetime as dt
+            >>> from chronoset import ConflictPolicy, Schedule, Span
+            >>> room = Schedule(
+            ...     [Span(dt(2026, 7, 3, 9), dt(2026, 7, 3, 10), "standup")],
+            ...     policy=ConflictPolicy.FORBID,
+            ... )
+            >>> updated = room.with_span(Span(dt(2026, 7, 3, 10), dt(2026, 7, 3, 11), "sync"))
+            >>> [sp.data for sp in updated]
+            ['standup', 'sync']
+            >>> len(room)  # исходное расписание неизменно
+            1
+        """
+        if self._policy is ConflictPolicy.FORBID:
+            self._require_argument_awareness(span.start)
+            for existing in self._spans:
+                if span.overlaps(existing):
+                    raise ConflictError(incoming=span, existing=existing)
+        return Schedule([*self._spans, span], policy=self._policy)
+
+    def with_spans(self, spans: Iterable[Span[T]]) -> Schedule[T]:
+        """Вернуть новый ``Schedule`` с добавленным пакетом ``spans`` — «всё-или-ничего» (§7.2).
+
+        Пакетный аналог :meth:`with_span`: та же политика, исходное расписание неизменно.
+        В режиме ``FORBID`` действует **атомарно** — если хоть один добавляемый span
+        пересекает существующий *или* другой span из того же пакета, отклоняется весь пакет
+        (:class:`ConflictError`), и добавлено не будет ничего. Атомарность даётся тем, что
+        расписание пересобирается конструктором из объединённого списка: проверка инварианта
+        ``FORBID`` идёт по всему составу разом, а новый ``Schedule`` возвращается лишь при
+        её успехе (§12.2). Awareness каждого span'а сверяется конструктором (§17.6).
+
+        Raises:
+            ConflictError: ``policy=FORBID`` и в объединении есть пересечение (§11).
+            TimezoneMismatchError: awareness одного из ``spans`` не совпадает с режимом (§17.6).
+
+        Example:
+            >>> from datetime import datetime as dt
+            >>> from chronoset import Schedule, Span
+            >>> base = Schedule([Span(dt(2026, 7, 3, 9), dt(2026, 7, 3, 10), "a")])
+            >>> more = base.with_spans([
+            ...     Span(dt(2026, 7, 3, 11), dt(2026, 7, 3, 12), "b"),
+            ...     Span(dt(2026, 7, 3, 13), dt(2026, 7, 3, 14), "c"),
+            ... ])
+            >>> [sp.data for sp in more]
+            ['a', 'b', 'c']
+        """
+        return Schedule([*self._spans, *spans], policy=self._policy)
+
+    def without(self, span: Span[T]) -> Schedule[T]:
+        """Вернуть новый ``Schedule`` без **всех** вхождений, равных ``span`` (§17.1, §18 №11).
+
+        Равенство — по ``(start, end, data)`` (контракт ``Span``, §17.1): удаляются все span'ы,
+        для которых ``existing == span``, поэтому ``Schedule([a, a]).without(a)`` даёт пустое
+        расписание. Удаление ровно одного вхождения, если понадобится, выражается через
+        :meth:`filter`. Сравнение идёт через ``==`` **без хеширования**, значит работает и при
+        нехешируемых ``data`` (``dict``, §17.2). От политики метод не зависит: подмножество
+        бесконфликтного расписания заведомо бесконфликтно, так что ``FORBID`` при пересоздании
+        не сработает (§12.2). Awareness аргумента не проверяется (§17.6 перечисляет лишь
+        «добавляющие» трансформации и запросы): span иной awareness просто ничему не равен
+        (``datetime`` сравниваются через ``==`` без ошибки) — ничего не удаляется.
+
+        Example:
+            >>> from datetime import datetime as dt
+            >>> from chronoset import Schedule, Span
+            >>> a = Span(dt(2026, 7, 3, 9), dt(2026, 7, 3, 10), "x")
+            >>> len(Schedule([a, a]).without(a))  # удалены все равные
+            0
+        """
+        return Schedule(
+            [existing for existing in self._spans if existing != span],
+            policy=self._policy,
+        )
+
+    def filter(self, predicate: Callable[[Span[T]], bool]) -> Schedule[T]:
+        """Вернуть новый ``Schedule`` из span'ов, для которых ``predicate`` истинен (§7.2, §7.4).
+
+        Запрос-подмножество по метаданным (или любому свойству span'а): например,
+        ``filter(lambda sp: sp.data["team"] == "backend")``. Порядок хранения сохраняется,
+        политика наследуется, исходное расписание неизменно (ADR-002). Как и :meth:`without`,
+        от политики не зависит и не может нарушить ``FORBID`` — подмножество бесконфликтного
+        расписания бесконфликтно.
+
+        Example:
+            >>> from datetime import datetime as dt
+            >>> from chronoset import Schedule, Span
+            >>> s = Schedule([
+            ...     Span(dt(2026, 7, 3, 9), dt(2026, 7, 3, 10), {"team": "backend"}),
+            ...     Span(dt(2026, 7, 3, 14), dt(2026, 7, 3, 15), {"team": "frontend"}),
+            ... ])
+            >>> backend = s.filter(lambda sp: sp.data["team"] == "backend")
+            >>> [sp.data["team"] for sp in backend]
+            ['backend']
+        """
+        return Schedule(
+            [span for span in self._spans if predicate(span)],
+            policy=self._policy,
+        )
+
     def can_add(self, span: Span[T]) -> bool:
         """Вернуть ``True``, если ``span`` можно добавить, не нарушив политику (ADR-009).
 
@@ -247,7 +372,7 @@ class Schedule(Generic[T]):
         новый span лишь увеличивает кратность. В режиме ``FORBID`` — ``True`` тогда и
         только тогда, когда ``span`` не пересекается ни с одним из уже присутствующих
         (смежные допускаются, полуоткрытость ADR-001). Метод чист — расписание не
-        меняется — и служит предикатом к ``with_span`` (Task 13): ``can_add(s)`` истинно
+        меняется — и служит предикатом к :meth:`with_span`: ``can_add(s)`` истинно
         ⟺ ``with_span(s)`` не бросит (§12.1).
 
         В ``ALLOW`` сравнения ``datetime`` не выполняются, поэтому ``True`` не зависит от

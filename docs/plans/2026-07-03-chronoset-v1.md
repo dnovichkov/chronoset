@@ -262,11 +262,11 @@
 
 **Спец:** docs/spec/chronoset-v1.md — §7.2, §17.1, §18 №11, §12.1, §12.2
 
-- [ ] написать тесты (Red): `with_span`/`with_spans` возвращают **новый** `Schedule` с той же `policy`; `filter(predicate)` — запрос по метаданным (напр. `team == "backend"`)
-- [ ] написать тесты FORBID (§12.2, §12.1): `with_span` пересекающегося → `ConflictError`, **исходный `Schedule` неизменен**; `with_spans` — всё-или-ничего; property `can_add(span)` ⟺ `with_span(span)` не бросит
-- [ ] написать тесты `without` (§17.1, §18 №11): удаляет **все** равные вхождения (`Schedule([a, a]).without(a)` → пусто); работает одинаково при `ALLOW` и `FORBID` (§12.2)
-- [ ] реализовать `with_span`/`with_spans` (проверка политики, иммутабельность), `without` (удаление всех равных, от политики не зависит), `filter`
-- [ ] прогнать `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей
+- [x] написать тесты (Red): `with_span`/`with_spans` возвращают **новый** `Schedule` с той же `policy`; `filter(predicate)` — запрос по метаданным (напр. `team == "backend"`)
+- [x] написать тесты FORBID (§12.2, §12.1): `with_span` пересекающегося → `ConflictError`, **исходный `Schedule` неизменен**; `with_spans` — всё-или-ничего; property `can_add(span)` ⟺ `with_span(span)` не бросит
+- [x] написать тесты `without` (§17.1, §18 №11): удаляет **все** равные вхождения (`Schedule([a, a]).without(a)` → пусто); работает одинаково при `ALLOW` и `FORBID` (§12.2)
+- [x] реализовать `with_span`/`with_spans` (проверка политики, иммутабельность), `without` (удаление всех равных, от политики не зависит), `filter`
+- [x] прогнать `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей
 
 ### Task 14: [Э3] Равенство `Schedule` и запросы `at`/`overlapping` (критерий готовности Э3)
 
