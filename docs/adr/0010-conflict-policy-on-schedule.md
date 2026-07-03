@@ -1,13 +1,19 @@
 # ADR-0010: Политика конфликтов на уровне `Schedule`
 
-- **Статус:** Proposed
+- **Статус:** Accepted
 - **Дата:** 2026-07-03
 - **Источник спецификации:** `docs/spec/chronoset-v1.md` §6 (решение **ADR-009**)
-- **Финализация:** переводится в `Accepted` в Task 12 (`ConflictPolicy`, инвариант
-  FORBID, `can_add`).
-
-> Заготовка (`Proposed`). Решение зафиксировано спекой; ADR доводится до `Accepted`
-> вместе с реализацией политики конфликтов.
+- **Финализация:** переведён в `Accepted` в Task 12 (этап Э3): `ConflictPolicy`
+  (`ALLOW`/`FORBID`) и свойство `policy` — `src/chronoset/schedule.py`; инвариант FORBID
+  проверяется при конструировании линейным проходом `_require_conflict_free`
+  (`tests/test_conflict_policy.py::test_forbid_rejects_overlapping_construction`,
+  `::test_forbid_conflict_error_reports_incoming_and_existing`,
+  `::test_forbid_allows_adjacent_construction`, property
+  `::test_forbid_construction_matches_pairwise_overlap_property`); предикат `can_add`
+  (`::test_forbid_can_add_false_for_overlapping`, property
+  `::test_forbid_can_add_iff_no_overlap_property`). Проверка непересечения при
+  конструировании и `can_add` — заметающая прямая за O(n) поверх сортировки по
+  `(start, end)` (ADR-0008); полный `conflicts()` — этап Э4 (Task 15).
 
 ## Контекст
 

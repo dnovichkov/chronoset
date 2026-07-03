@@ -35,7 +35,7 @@
 | [0007](0007-recurrence-as-extra.md) | Повторения — extra `[recurrence]` | §6 ADR-006 | Proposed | Task 20 |
 | [0008](0008-sweep-line-no-quadratic.md) | sweep-line, без O(n²) | §6 ADR-007 | Proposed | Task 15 |
 | [0009](0009-license-mit.md) | Лицензия MIT | §6 ADR-008 | Accepted | Task 1 |
-| [0010](0010-conflict-policy-on-schedule.md) | Политика конфликтов на `Schedule` | §6 ADR-009 | Proposed | Task 12 |
+| [0010](0010-conflict-policy-on-schedule.md) | Политика конфликтов на `Schedule` | §6 ADR-009 | Accepted | Task 12 |
 | [0011](0011-typing-extensions-pep696.md) | `typing_extensions` (PEP 696) | §6 ADR-010 | Accepted | Task 6 |
 | [0012](0012-span-equality.md) | Равенство `Span` | §17.1 | Accepted | Task 8 |
 | [0013](0013-span-hashability.md) | Хешируемость `Span` | §17.2 | Accepted | Task 8 |
