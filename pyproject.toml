@@ -38,7 +38,16 @@ dependencies = ["typing_extensions>=4.4"]
 
 [project.optional-dependencies]
 recurrence = ["python-dateutil>=2.8"]
-dev = ["pytest", "hypothesis", "pytest-cov", "mypy", "ruff"]
+# ``tzdata`` — IANA-база для ``zoneinfo`` там, где ОС её не поставляет (Windows):
+# tz/DST-тесты (§10, Task 21) резолвят зоны вроде ``Europe/Amsterdam``.
+dev = [
+    "pytest",
+    "hypothesis",
+    "pytest-cov",
+    "mypy",
+    "ruff",
+    "tzdata; platform_system == 'Windows'",
+]
 # Тулинг документации (§15): MkDocs + Material + mkdocstrings. Единый источник
 # истины для локального `mkdocs build --strict` и workflow `docs.yml`.
 docs = ["mkdocs", "mkdocs-material", "mkdocstrings[python]"]

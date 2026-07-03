@@ -12,22 +12,27 @@ ADR-001: смежные ``[09,10)``/``[10,11)`` **не** конфликтуют,
 раньше по ``(start, end)``, затем второй (§17.7). ``is_conflict_free`` отвечает, есть ли хоть
 одно пересечение, за один линейный проход с ранним выходом.
 
-Слияние занятости (``busy``) и свободные окна (``free_slots``) добавляются в этом же модуле
-в задачах Э4 (Tasks 16–17).
+``busy`` сливает занятость: пересекающиеся **и смежные** (contiguous) интервалы схлопываются
+в единый непрерывный блок (§17.7) тем же заметающим проходом. Без reducer'а метаданные
+отбрасываются у **всех** блоков (``Schedule[None]``); с reducer'ом слитые комбинируются, а
+одиночные сохраняют свои (§18 №10). Свободные окна (``free_slots``) добавляются в этом же
+модуле в задаче Э4 (Task 17).
 
-Спецификация: docs/spec/chronoset-v1.md §7.2, §6 (ADR-007), §17.5, §17.7, §12.1.
+Спецификация: docs/spec/chronoset-v1.md §7.2, §6 (ADR-007), §17.5, §17.7, §18 №10, §12.1.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from functools import reduce
+from typing import TYPE_CHECKING, Any, overload
 
 from typing_extensions import TypeVar
 
-if TYPE_CHECKING:
-    from collections.abc import Sequence
+from chronoset.span import Span
 
-    from chronoset.span import Span
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+    from datetime import datetime
 
 # Дженерик по метаданным — как у ``Span``/``Schedule`` (PEP 696, ADR-010): ``conflicts``
 # возвращает пары исходных span'ов, сохраняя их тип ``T``.
@@ -125,3 +130,97 @@ def is_conflict_free(spans: Sequence[Span[Any]]) -> bool:
             return False
         previous = span
     return True
+
+
+def _merge_block(
+    members: list[Span[T]],
+    end: datetime,
+    data_reducer: Callable[[T, T], T] | None,
+) -> Span[Any]:
+    """Свернуть один блок занятости (список слитых span'ов) в единый ``Span`` (§18 №10).
+
+    ``members`` — вхождения одного блока в порядке хранения ``(start, end)``, поэтому
+    ``members[0].start`` — минимальное начало блока; ``end`` — накопленный максимум концов
+    (не обязательно конец последнего члена: широкий ранний span ``[09,12)`` объемлет
+    поздний узкий ``[10,11)``). Метаданные:
+
+    - **без reducer'а** (``data_reducer is None``) → ``Span[None]``: ``data`` отброшены у
+      **всех** блоков, и слитых, и одиночных;
+    - **с reducer'ом** → ``Span[T]``: ``data`` членов сворачиваются слева
+      :func:`functools.reduce`. Блок из одного члена возвращает своё ``data`` без вызова
+      reducer'а — так одиночные сохраняют собственные метаданные (§18 №10).
+    """
+    start = members[0].start
+    if data_reducer is None:
+        return Span(start, end)
+    return Span(start, end, reduce(data_reducer, [member.data for member in members]))
+
+
+@overload
+def busy(spans: Sequence[Span[Any]], data_reducer: None = None) -> list[Span[None]]: ...
+
+
+@overload
+def busy(spans: Sequence[Span[T]], data_reducer: Callable[[T, T], T]) -> list[Span[T]]: ...
+
+
+def busy(
+    spans: Sequence[Span[T]],
+    data_reducer: Callable[[T, T], T] | None = None,
+) -> list[Span[T]] | list[Span[None]]:
+    """Слить занятость в непересекающиеся блоки заметающей прямой (§7.2, §17.7, §18 №10).
+
+    ``spans`` обязаны быть отсортированы по ключу ``(start, end)`` (инвариант хранения
+    ``Schedule``, §17.4). Один линейный проход накапливает текущий блок ``[start, end)`` как
+    список членов и бегущий максимум концов ``end``. Очередной span **вливается** в блок, если
+    его начало не позже накопленного конца (``span.start <= end``): строгое ``<`` — это
+    пересечение, равенство ``==`` — **смежность** (``[09,10)``/``[10,11)``). Оба схлопываются в
+    единый блок — ключевое отличие ``busy`` от ``conflicts``, где смежность пересечением не
+    считается (полуоткрытость, ADR-001, §17.7). Иначе (``span.start > end``, между блоками есть
+    зазор) текущий блок закрывается и начинается новый.
+
+    Условие вливания сверяется именно с **максимумом** концов, а не с концом предыдущего члена:
+    span, вложенный в уже открытый широкий блок, продолжает его, а не открывает новый. Поэтому
+    результат бесконфликтен и блоки разделены строго положительными зазорами (``next.start >
+    prev.end``) — отсюда идемпотентность ``busy(busy(s)) == busy(s)`` (повторный проход сливать
+    уже нечего) и ``busy(s).is_conflict_free() is True`` (§12.1).
+
+    Метаданные блока задаёт :func:`_merge_block`: без reducer'а — ``None`` у всех, с reducer'ом
+    — свёртка слитых и сохранение одиночных (§18 №10). Тип результата отражают перегрузки:
+    ``busy(spans)`` → ``list[Span[None]]``, ``busy(spans, reducer)`` → ``list[Span[T]]``.
+
+    Сложность — O(n log n) с уже оплаченной при конструировании ``Schedule`` сортировкой; сам
+    проход линеен (ADR-007), без квадратичного перебора.
+
+    Args:
+        spans: span'ы, отсортированные по ``(start, end)`` (хранилище ``Schedule``).
+        data_reducer: бинарная свёртка ``data`` слитых блоков; ``None`` отбрасывает метаданные.
+
+    Returns:
+        Блоки занятости в порядке ``(start, end)``, непересекающиеся и с зазорами между собой.
+
+    Example:
+        >>> from datetime import datetime
+        >>> from chronoset import Span
+        >>> from chronoset.algorithms import busy
+        >>> overlapping = Span(datetime(2026, 7, 3, 9, 30), datetime(2026, 7, 3, 11), "review")
+        >>> standup = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 10), "standup")
+        >>> [(b.start.hour, b.end.hour, b.data) for b in busy([standup, overlapping])]
+        [(9, 11, None)]
+    """
+    blocks: list[Span[Any]] = []
+    current: tuple[list[Span[T]], datetime] | None = None
+    for span in spans:
+        if current is not None and span.start <= current[1]:
+            members, end = current
+            members.append(span)
+            current = (members, max(end, span.end))
+        else:
+            if current is not None:
+                members, end = current
+                blocks.append(_merge_block(members, end, data_reducer))
+            current = ([span], span.end)
+    if current is not None:
+        members, end = current
+        blocks.append(_merge_block(members, end, data_reducer))
+    return blocks

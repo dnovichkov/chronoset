@@ -32,9 +32,10 @@
 затем ``==``), поэтому работает и при нехешируемых ``data``. Запросы ``at`` (все span'ы,
 содержащие точку) и ``overlapping`` (пересекающие диапазон) сужают кандидатов ``bisect``-ом
 по началам (ADR-007) и, как и трансформации, сверяют awareness аргументов с режимом
-расписания (§17.6). Анализ конфликтов (``conflicts``/``is_conflict_free``) — заметающей
-прямой над отсортированным хранилищем (ADR-007, O(n log n + k)); слияние занятости
-(``busy``) и свободные окна (``free_slots``) добавляются на Э4 (Tasks 16–17).
+расписания (§17.6). Анализ конфликтов (``conflicts``/``is_conflict_free``) и слияние
+занятости (``busy``: сливает пересекающиеся **и** смежные блоки, метаданные — по §18 №10)
+— заметающей прямой над отсортированным хранилищем (ADR-007, O(n log n)); свободные окна
+(``free_slots``) добавляются на Э4 (Task 17).
 
 Спецификация: docs/spec/chronoset-v1.md §7.2, §4, §6 (ADR-004/005/009), §11, §17.3, §17.4,
 §17.6, §10.
@@ -45,7 +46,7 @@ from __future__ import annotations
 import bisect
 from enum import Enum
 from itertools import groupby
-from typing import TYPE_CHECKING, Generic
+from typing import TYPE_CHECKING, Generic, overload
 
 from typing_extensions import TypeVar
 
@@ -614,6 +615,64 @@ class Schedule(Generic[T]):
             False
         """
         return algorithms.is_conflict_free(self._spans)
+
+    @overload
+    def busy(self, data_reducer: None = None) -> Schedule[None]: ...
+
+    @overload
+    def busy(self, data_reducer: Callable[[T, T], T]) -> Schedule[T]: ...
+
+    def busy(self, data_reducer: Callable[[T, T], T] | None = None) -> Schedule[T] | Schedule[None]:
+        """Вернуть занятость — непересекающиеся блоки времени — новым ``Schedule`` (§7.2, §18 №10).
+
+        Проекция-слияние (§1): расписание-мультимножество схлопывается в блоки занятости.
+        Делегирует заметающей прямой :func:`chronoset.algorithms.busy` над отсортированным
+        хранилищем (§17.4): сливаются пересекающиеся **и смежные** (contiguous) интервалы —
+        ``[09,10)`` и ``[10,11)`` дают единый блок ``[09,11)`` (§17.7), в отличие от
+        :meth:`conflicts`, где смежность пересечением не считается (полуоткрытость, ADR-001).
+
+        Метаданные (§18 №10):
+
+        - **без reducer'а** → ``Schedule[None]``: ``data`` отброшены у **всех** блоков (и
+          слитых, и одиночных) — «чьи ``data`` унаследовать» неопределимо, как и в
+          :meth:`Span.intersection`;
+        - **с reducer'ом** ``data_reducer(a, b) -> c`` → ``Schedule[T]``: у слитых блоков
+          ``data`` сворачиваются reducer'ом слева, одиночные сохраняют своё (reducer к ним не
+          применяется). Перегрузки выражают это в типах: ``s.busy()`` — ``Schedule[None]``,
+          ``s.busy(reducer)`` — ``Schedule[T]``.
+
+        ``policy`` результата **наследуется** от исходного расписания. Наследование безопасно
+        и для ``FORBID``: блоки занятости не пересекаются по построению, поэтому инвариант
+        ``FORBID`` (ADR-009) при пересборке не нарушается. Результат бесконфликтен
+        (``busy(s).is_conflict_free() is True``) и идемпотентен (``busy(busy(s)) == busy(s)``):
+        блоки разделены зазорами, повторному проходу сливать нечего (§12.1). Исходное
+        расписание не мутирует (иммутабельность, ADR-002).
+
+        Args:
+            data_reducer: бинарная свёртка ``data`` слитых блоков; ``None`` отбрасывает
+                метаданные у всех блоков.
+
+        Returns:
+            Новый ``Schedule`` блоков занятости: без reducer'а — ``Schedule[None]``, с
+            reducer'ом — ``Schedule[T]``; ``policy`` — как у исходного.
+
+        Example:
+            >>> from datetime import datetime as dt
+            >>> from chronoset import Schedule, Span
+            >>> s = Schedule([
+            ...     Span(dt(2026, 7, 3, 9), dt(2026, 7, 3, 10), "standup"),
+            ...     Span(dt(2026, 7, 3, 9, 30), dt(2026, 7, 3, 11), "review"),
+            ...     Span(dt(2026, 7, 3, 14), dt(2026, 7, 3, 15), "1:1"),
+            ... ])
+            >>> [(b.start.hour, b.end.hour, b.data) for b in s.busy()]  # data отброшены
+            [(9, 11, None), (14, 15, None)]
+            >>> combine = lambda a, b: f"{a}+{b}"  # слитые комбинируются, одиночные — свои
+            >>> [(b.start.hour, b.end.hour, b.data) for b in s.busy(combine)]
+            [(9, 11, 'standup+review'), (14, 15, '1:1')]
+        """
+        if data_reducer is None:
+            return Schedule(algorithms.busy(self._spans), policy=self._policy)
+        return Schedule(algorithms.busy(self._spans, data_reducer), policy=self._policy)
 
     def _require_argument_awareness(self, moment: datetime) -> None:
         """Свериться, что awareness ``moment`` совпадает с режимом непустого расписания (§17.6).
