@@ -20,6 +20,7 @@ from chronoset.exceptions import (
     TimezoneMismatchError,
 )
 from chronoset.relations import AllenRelation
+from chronoset.schedule import Schedule
 from chronoset.span import Span
 
 __version__ = "0.1.0"
@@ -30,6 +31,7 @@ __all__ = [
     "ConflictError",
     "InvalidSpanError",
     "RecurrenceError",
+    "Schedule",
     "Span",
     "TimezoneMismatchError",
 ]

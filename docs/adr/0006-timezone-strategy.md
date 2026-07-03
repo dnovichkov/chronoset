@@ -1,13 +1,13 @@
 # ADR-0006: Стратегия таймзон
 
-- **Статус:** Proposed
+- **Статус:** Accepted
 - **Дата:** 2026-07-03
 - **Источник спецификации:** `docs/spec/chronoset-v1.md` §6 (решение **ADR-005**), §10
-- **Финализация:** переводится в `Accepted` в Task 11 (единообразие tz в `Schedule`);
-  DST-семантика повторений уточняется в Task 21.
-
-> Заготовка (`Proposed`). Решение зафиксировано спекой; ADR доводится до `Accepted`
-> вместе с реализацией проверок tz и DST-корректного `expand`.
+- **Финализация:** переведён в `Accepted` в Task 11 (этап Э3): проверка единообразия
+  awareness по всему `Schedule` реализована (`tests/test_schedule_storage.py` —
+  `::test_mixing_naive_then_aware_raises`, `::test_different_iana_zones_among_aware_are_allowed`).
+  Детали контракта на уровне `Schedule` вынесены в [ADR-0016](0016-timezones-in-schedule.md)
+  (§17.6); DST-корректная настенная семантика `expand` (§10.3) уточняется в Task 21 (Э6).
 
 ## Контекст
 

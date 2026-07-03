@@ -30,8 +30,8 @@
 | [0002](0002-half-open-intervals.md) | Полуоткрытые `[start, end)` | §6 ADR-001 | Accepted | Task 7 |
 | [0003](0003-immutability.md) | Иммутабельность (`Span`/`Schedule`) | §6 ADR-002 | Accepted | Task 6 (+13) |
 | [0004](0004-datetime-only-position.md) | Позиция — только `datetime` | §6 ADR-003 | Accepted | Task 6 |
-| [0005](0005-multiset-not-set.md) | Мультимножество, не множество | §6 ADR-004 | Proposed | Task 11 |
-| [0006](0006-timezone-strategy.md) | Стратегия таймзон | §6 ADR-005 | Proposed | Task 11 (+21) |
+| [0005](0005-multiset-not-set.md) | Мультимножество, не множество | §6 ADR-004 | Accepted | Task 11 |
+| [0006](0006-timezone-strategy.md) | Стратегия таймзон | §6 ADR-005 | Accepted | Task 11 (+21) |
 | [0007](0007-recurrence-as-extra.md) | Повторения — extra `[recurrence]` | §6 ADR-006 | Proposed | Task 20 |
 | [0008](0008-sweep-line-no-quadratic.md) | sweep-line, без O(n²) | §6 ADR-007 | Proposed | Task 15 |
 | [0009](0009-license-mit.md) | Лицензия MIT | §6 ADR-008 | Accepted | Task 1 |
@@ -40,8 +40,8 @@
 | [0012](0012-span-equality.md) | Равенство `Span` | §17.1 | Accepted | Task 8 |
 | [0013](0013-span-hashability.md) | Хешируемость `Span` | §17.2 | Accepted | Task 8 |
 | [0014](0014-allen-relation-table.md) | Таблица Аллена | §17.5 | Accepted | Task 10 |
-| `0015` | Порядок хранения / ничьи | §17.4 | не заведён | Task 11 |
-| `0016` | Таймзоны в `Schedule` | §17.6 | не заведён | Task 11 |
+| [0015](0015-storage-order-and-ties.md) | Порядок хранения / ничьи | §17.4 | Accepted | Task 11 |
+| [0016](0016-timezones-in-schedule.md) | Таймзоны в `Schedule` | §17.6 | Accepted | Task 11 |
 | `0017` | Равенство `Schedule` | §17.3 | не заведён | Task 14 |
 
 Файлы `0015…0017` заводятся в задачах, которые реализуют соответствующее решение (см.

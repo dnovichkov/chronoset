@@ -1,12 +1,12 @@
 # ADR-0005: Мультимножество, а не множество
 
-- **Статус:** Proposed
+- **Статус:** Accepted
 - **Дата:** 2026-07-03
 - **Источник спецификации:** `docs/spec/chronoset-v1.md` §6 (решение **ADR-004**)
-- **Финализация:** переводится в `Accepted` в Task 11 (хранение `Schedule`).
-
-> Заготовка (`Proposed`). Решение зафиксировано спекой; ADR доводится до `Accepted`
-> вместе с реализацией хранилища `Schedule`.
+- **Финализация:** переведён в `Accepted` в Task 11 (этап Э3): `Schedule` хранит span'ы
+  как отсортированный по `(start, end)` кортеж-мультимножество; перекрытия и дубли
+  сохраняются (`tests/test_schedule_storage.py::test_overlapping_spans_are_preserved`,
+  `::test_duplicate_spans_are_preserved`, property `::test_len_equals_input_size_property`).
 
 ## Контекст
 
