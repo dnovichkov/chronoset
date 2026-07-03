@@ -12,6 +12,20 @@
 Спецификация: ``docs/spec/chronoset-v1.md`` §5, §7.
 """
 
+from chronoset.exceptions import (
+    ChronosetError,
+    ConflictError,
+    InvalidSpanError,
+    RecurrenceError,
+    TimezoneMismatchError,
+)
+
 __version__ = "0.1.0"
 
-__all__: list[str] = []
+__all__ = [
+    "ChronosetError",
+    "ConflictError",
+    "InvalidSpanError",
+    "RecurrenceError",
+    "TimezoneMismatchError",
+]

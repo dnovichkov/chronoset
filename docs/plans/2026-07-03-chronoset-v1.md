@@ -159,10 +159,10 @@
 
 **Спец:** docs/spec/chronoset-v1.md — §11
 
-- [ ] написать тесты: каждое исключение наследует `ChronosetError`; `ConflictError` несёт атрибуты `incoming` и `existing`
-- [ ] реализовать `ChronosetError`, `InvalidSpanError`, `TimezoneMismatchError`, `ConflictError(incoming, existing)`, `RecurrenceError` (§11)
-- [ ] экспортировать исключения через публичный фасад `__init__.py`
-- [ ] прогнать `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей
+- [x] написать тесты: каждое исключение наследует `ChronosetError`; `ConflictError` несёт атрибуты `incoming` и `existing`
+- [x] реализовать `ChronosetError`, `InvalidSpanError`, `TimezoneMismatchError`, `ConflictError(incoming, existing)`, `RecurrenceError` (§11)
+- [x] экспортировать исключения через публичный фасад `__init__.py`
+- [x] прогнать `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей
 
 ### Task 6: [Э1] `Span` — каркас, инварианты, `duration` (ADR-002/003/010)
 
