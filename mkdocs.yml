@@ -1,6 +1,6 @@
-# Каркас сайта документации (спека §15). Наполнение API-референса и руководств —
-# этап Э7 (Task 22). Здесь минимальный, но проходящий `mkdocs build --strict`
-# каркас: Material + mkdocstrings готовы к использованию.
+# Сайт документации (спека §15): Material + mkdocstrings, проходит
+# `mkdocs build --strict`. Руководства — в `docs/`, API-референс с autodoc-блоками —
+# в `docs/reference/` (см. `nav` ниже).
 site_name: chronoset
 site_url: https://dnovichkov.github.io/chronoset
 site_description: >-
@@ -39,8 +39,8 @@ theme:
 
 plugins:
   - search
-  # API-референс через mkdocstrings (§15). Autodoc-блоки (`::: chronoset.span`)
-  # добавляются на Э7, когда у модулей появится публичный API.
+  # API-референс через mkdocstrings (§15): autodoc-блоки (`::: chronoset.span`)
+  # рендерят публичный API из docstring'ов на страницах `docs/reference/`.
   - mkdocstrings:
       handlers:
         python:

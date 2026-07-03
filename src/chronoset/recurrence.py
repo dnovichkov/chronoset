@@ -120,6 +120,7 @@ def expand(
         ``Schedule[T]`` — по одному ``Span`` на вхождение, в порядке ``(start, end)``.
 
     Raises:
+        ValueError: ``count`` отрицателен — число вхождений не может быть меньше нуля.
         RecurrenceError: ``python-dateutil`` не установлен; либо правило бесконечно и не
             ограничено ни ``within``, ни ``count``, ни собственной границей (§11, §9).
         ConflictError: ``policy=FORBID`` и вхождения пересекаются (§9, ADR-009).
@@ -145,6 +146,12 @@ def expand(
         # -> Schedule[dict]: по одному Span 09:00-10:00 локального на каждый будний день
         ```
     """
+    # Отрицательный ``count`` — ошибка вызова: без проверки он утёк бы в ``islice`` и дал
+    # бы «голый» ``ValueError`` про ``sys.maxsize``. Сверяем до ленивого импорта, чтобы
+    # реакция не зависела от наличия extra [recurrence].
+    if count is not None and count < 0:
+        raise ValueError(f"count must be non-negative, got {count}")
+
     # Ленивый импорт — dateutil тянется только при вызове (граница extra, §5). Импорт
     # именно здесь даёт mypy типизированные ``rrulestr``/``rruleset`` из type-stubs, а
     # отсутствие пакета превращается в доменную ошибку с подсказкой (не «голый» ImportError).

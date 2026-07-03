@@ -13,8 +13,11 @@ from hypothesis import strategies as st
 import chronoset
 
 
-@given(st.integers())
+@given(value=st.integers())
 def test_package_visible_under_hypothesis(value: int) -> None:
-    """Пакет виден раннеру и Hypothesis при любом сгенерированном входе."""
-    assert isinstance(value, int)
+    """Раннер Hypothesis исполняет тело на каждом входе, а плагин coverage видит пакет.
+
+    Значимая проверка — доступность версии пакета при каждом из многих сгенерированных
+    ``@given`` вызовов; сам вход (``value``) не важен — важно, что тело прогоняется.
+    """
     assert chronoset.__version__ == "0.1.0"

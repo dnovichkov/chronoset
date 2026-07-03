@@ -7,8 +7,9 @@ import chronoset
 
 
 def test_import_chronoset() -> None:
-    """Пакет импортируется без ошибок."""
-    assert chronoset is not None
+    """Пакет импортируется и публичный фасад наполнен (не пустой namespace)."""
+    assert "Span" in chronoset.__all__
+    assert hasattr(chronoset, "Schedule")
 
 
 def test_version_is_pinned() -> None:

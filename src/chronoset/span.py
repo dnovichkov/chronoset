@@ -316,6 +316,12 @@ class Span(Generic[T]):
         Returns:
             Восстановленный ``Span[T]``.
 
+        Raises:
+            ChronosetError: ``d`` не объект, нет ключа ``start``/``end`` или значение —
+                не ISO 8601 (§8).
+            InvalidSpanError: восстановленный интервал нарушает ``end > start`` (§11).
+            TimezoneMismatchError: ``start``/``end`` различаются по awareness (§11, §17.6).
+
         Examples:
             >>> d = {"start": "2026-06-08T09:00:00+02:00",
             ...      "end": "2026-06-08T10:00:00+02:00", "data": {"label": "Standup"}}

@@ -20,7 +20,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from chronoset import Span, TimezoneMismatchError
+from chronoset import ChronosetError, Span, TimezoneMismatchError
 
 # Фиксированное смещение +02:00 — как в примере §8. round-trip восстанавливает тот же
 # ``timezone``, поэтому равенство aware-span'ов точное, без DST-неоднозначности.
@@ -152,6 +152,27 @@ def test_from_dict_enforces_span_invariants() -> None:
     mixed = {"start": "2026-06-08T09:00:00+02:00", "end": "2026-06-08T10:00:00", "data": None}
     with pytest.raises(TimezoneMismatchError):
         Span.from_dict(mixed)
+
+
+@pytest.mark.parametrize(
+    ("payload", "reason"),
+    [
+        ("notadict", "не объект (строка)"),
+        ({"end": "2026-06-08T10:00:00"}, "нет ключа start"),
+        ({"start": "2026-06-08T09:00:00"}, "нет ключа end"),
+        ({"start": "not-a-date", "end": "2026-06-08T10:00:00"}, "start — не ISO 8601"),
+        ({"start": "2026-06-08T09:00:00", "end": 123}, "end — не строка"),
+    ],
+)
+def test_from_dict_malformed_input_raises_chronoset_error(payload: Any, reason: str) -> None:
+    """Битый словарь span'а → ``ChronosetError``, а не «голый» ``KeyError``/``TypeError`` (§8, §11).
+
+    ``d["start"]`` на словаре без ключа дал бы ``KeyError``, а ``fromisoformat`` на числе —
+    ``TypeError``; оба минуют контракт «одним ``except ChronosetError``» (§11). Каждый
+    случай (``reason``) должен заворачиваться в доменную ошибку.
+    """
+    with pytest.raises(ChronosetError):
+        Span.from_dict(payload)
 
 
 # ── property-тест round-trip: JSON-точные data, aware и naive (§12.1) ──────────

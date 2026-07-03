@@ -90,9 +90,30 @@ def span_from_dict(d: dict[str, Any], data_decoder: Callable[[Any], T] | None = 
 
     Returns:
         Восстановленный ``Span[T]``.
+
+    Raises:
+        ChronosetError: ``d`` не объект, нет ключа ``start``/``end`` или значение —
+            не ISO 8601 (читать чужой формат вслепую небезопасно, §8).
+        InvalidSpanError: восстановленный интервал нарушает ``end > start`` (§11).
+        TimezoneMismatchError: ``start``/``end`` различаются по awareness (§11, §17.6).
     """
-    start = datetime.fromisoformat(d["start"])
-    end = datetime.fromisoformat(d["end"])
+    if not isinstance(d, dict):
+        raise ChronosetError(
+            f"span serialization entry must be a JSON object {{start, end, data}} (§8), "
+            f"got {type(d).__name__}"
+        )
+    try:
+        start = datetime.fromisoformat(d["start"])
+        end = datetime.fromisoformat(d["end"])
+    except KeyError as exc:
+        raise ChronosetError(
+            f"span serialization entry is missing required key {exc} (§8): expected both "
+            "'start' and 'end' as ISO 8601 strings"
+        ) from exc
+    except (TypeError, ValueError) as exc:
+        raise ChronosetError(
+            f"span serialization entry has an invalid ISO 8601 'start'/'end' (§8): {exc}"
+        ) from exc
     raw: Any = d.get("data")
     data: T = raw if data_decoder is None else data_decoder(raw)
     return Span(start, end, data)
@@ -151,9 +172,25 @@ def schedule_from_json(s: str, data_decoder: Callable[[Any], T] | None = None) -
         Восстановленный ``Schedule[T]`` с исходными span'ами и ``policy``.
 
     Raises:
-        ChronosetError: поле ``version`` не равно :data:`SCHEDULE_VERSION` (или отсутствует).
+        ChronosetError: строка не JSON, конверт не объект, ``version`` не равно
+            :data:`SCHEDULE_VERSION` (или отсутствует), ``policy`` неизвестна или
+            ``spans`` не массив — любой изъян конверта (читать чужой формат вслепую
+            небезопасно, §8).
+        InvalidSpanError, TimezoneMismatchError, ConflictError: конверт разобран, но
+            восстановленные span'ы нарушают инварианты ``Schedule`` (§11).
     """
-    payload: Any = json.loads(s)
+    try:
+        payload: Any = json.loads(s)
+    except json.JSONDecodeError as exc:
+        raise ChronosetError(
+            f"invalid chronoset serialization payload: not valid JSON (§8): {exc}"
+        ) from exc
+    if not isinstance(payload, dict):
+        raise ChronosetError(
+            "chronoset serialization payload must be a JSON object "
+            f"{{version, policy, spans}} (§8), got {type(payload).__name__}: reading an "
+            "unknown format blindly is unsafe"
+        )
     version = payload.get("version")
     if version != SCHEDULE_VERSION:
         raise ChronosetError(
@@ -161,6 +198,19 @@ def schedule_from_json(s: str, data_decoder: Callable[[Any], T] | None = None) -
             f"only version {SCHEDULE_VERSION} (§8); re-export with a matching chronoset "
             f"release or migrate the payload"
         )
-    policy = ConflictPolicy(payload.get("policy", ConflictPolicy.ALLOW.value))
-    spans = [span_from_dict(raw, data_decoder) for raw in payload.get("spans", [])]
+    policy_value = payload.get("policy", ConflictPolicy.ALLOW.value)
+    try:
+        policy = ConflictPolicy(policy_value)
+    except ValueError as exc:
+        raise ChronosetError(
+            f"unknown conflict policy {policy_value!r} in serialization payload (§8): "
+            f"expected one of {[member.value for member in ConflictPolicy]}"
+        ) from exc
+    raw_spans = payload.get("spans", [])
+    if not isinstance(raw_spans, list):
+        raise ChronosetError(
+            f"'spans' in serialization payload must be a JSON array (§8), got "
+            f"{type(raw_spans).__name__}"
+        )
+    spans = [span_from_dict(raw, data_decoder) for raw in raw_spans]
     return Schedule(spans, policy=policy)

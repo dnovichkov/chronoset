@@ -787,7 +787,11 @@ class Schedule(Generic[T]):
             Восстановленный ``Schedule[T]`` с исходными span'ами и ``policy``.
 
         Raises:
-            ChronosetError: поле ``version`` не равно поддерживаемому (или отсутствует, §8).
+            ChronosetError: строка не JSON, конверт не объект, ``version`` не поддержана
+                (или отсутствует), ``policy`` неизвестна либо ``spans`` не массив — любой
+                изъян формата (§8). Нарушение инвариантов восстановленным составом даёт
+                более точные подтипы (``InvalidSpanError``/``TimezoneMismatchError``/
+                ``ConflictError``), тоже наследники ``ChronosetError`` (§11).
 
         Examples:
             >>> from chronoset import ConflictPolicy, Schedule

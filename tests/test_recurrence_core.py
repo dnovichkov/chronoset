@@ -147,6 +147,34 @@ def test_expand_count_limits_number_of_occurrences() -> None:
     assert [sp.start.day for sp in s] == [1, 2, 3, 4]
 
 
+def test_expand_within_takes_priority_over_count() -> None:
+    """При заданном ``within`` предел ``count`` игнорируется — окно ограничивает само (§9, §18 №13).
+
+    Приоритет предела задокументирован в ``_occurrence_starts`` (``within`` → ``count`` →
+    граница правила). Здесь ``within=[день 3, день 5)`` и заведомо больший ``count=10``
+    противоречат: если бы порядок был обратным, вернулись бы дни 1–10. Ожидаем окно —
+    только дни 3 и 4, чем этот тест и «пришивает» приоритет.
+    """
+    s = expand(
+        "FREQ=DAILY",
+        dtstart=_naive(1, 9),
+        duration=timedelta(hours=1),
+        within=(_naive(3, 0), _naive(5, 0)),
+        count=10,
+    )
+    assert [sp.start.day for sp in s] == [3, 4]
+
+
+def test_expand_negative_count_raises_value_error() -> None:
+    """Отрицательный ``count`` — ошибка вызова: доменный ``ValueError``, не «голый» из ``islice``.
+
+    Без проверки ``count=-1`` утёк бы в ``islice`` и дал бы невнятный
+    ``ValueError`` про ``0 <= x <= sys.maxsize``. Проверяем понятную реакцию.
+    """
+    with pytest.raises(ValueError, match="non-negative"):
+        expand("FREQ=DAILY", dtstart=_naive(1, 9), duration=timedelta(hours=1), count=-1)
+
+
 def test_expand_unbounded_rruleset_without_limit_raises() -> None:
     """``rruleset`` с бесконечным rrule-компонентом без предела → ``RecurrenceError`` (§9)."""
     rset = rruleset()
@@ -191,7 +219,9 @@ def test_expand_default_policy_allows_overlapping_occurrences() -> None:
     )
     assert s.policy is ConflictPolicy.ALLOW
     assert len(s) == 3
-    assert len(s.conflicts()) >= 1
+    # Старты 09/10/11 по 2ч → [09,11)/[10,12)/[11,13): пересекаются ровно две пары
+    # соседей ((09,10) и (10,11)); [09,11) и [11,13) лишь смежны (полуоткрытость).
+    assert len(s.conflicts()) == 2
 
 
 def test_expand_forbid_policy_rejects_overlapping_occurrences() -> None:

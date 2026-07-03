@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from hypothesis import given
@@ -151,6 +152,39 @@ def test_round_trip_naive_schedule_stays_naive() -> None:
     assert restored[0].start.tzinfo is None
 
 
+def test_round_trip_named_zone_degrades_to_fixed_offset_but_stays_equal() -> None:
+    """round-trip именованной IANA-зоны: инстант сохраняется, но зона → фиксированное смещение.
+
+    Формат §8 — «ISO 8601 **со смещением**», а не IANA-ключ, поэтому `ZoneInfo` при
+    round-trip сворачивается до `datetime.timezone` того же смещения. Инвариант §8
+    `from_json(to_json(s)) == s` держится (равенство `datetime` — по абсолютному
+    моменту), но идентичность зоны теряется. Наглядное следствие на span'е через
+    весенний переход (Amsterdam 2026-03-29, CET→CEST): у исходного span'а оба конца
+    несут **один** `tzinfo`, поэтому вычитание идёт по настенным компонентам и
+    `duration == 2ч`; после round-trip концы получают **разные** фиксированные смещения
+    (+01:00/+02:00), вычитание становится абсолютным и `duration == 1ч`. Тест фиксирует
+    это осознанное поведение, чтобы «round-trip без потерь» из §8 читалось строго как
+    «без потерь равенства по моменту», а не «сохранение зоны».
+    """
+    ams = ZoneInfo("Europe/Amsterdam")
+    original = Span(
+        datetime(2026, 3, 29, 1, 30, tzinfo=ams),
+        datetime(2026, 3, 29, 3, 30, tzinfo=ams),
+    )
+    # Предусловие: span действительно пересекает переход (смещения концов различаются).
+    assert original.start.utcoffset() != original.end.utcoffset()
+    assert original.duration == timedelta(hours=2)  # настенная арифметика (один tzinfo)
+
+    s = Schedule([original])
+    restored: Schedule[Any] = Schedule.from_json(s.to_json())
+
+    assert restored == s  # инвариант §8: равенство по моменту сохранено
+    assert not isinstance(restored[0].start.tzinfo, ZoneInfo)  # зона свёрнута до смещения
+    assert restored[0].start.utcoffset() == timedelta(hours=1)
+    assert restored[0].end.utcoffset() == timedelta(hours=2)
+    assert restored[0].duration == timedelta(hours=1)  # разные смещения → абсолютная
+
+
 def test_round_trip_empty_schedule() -> None:
     """round-trip пустого расписания → пустое равное расписание."""
     s: Schedule[Any] = Schedule()
@@ -237,6 +271,36 @@ def test_from_json_enforces_tz_uniformity() -> None:
         }
     )
     with pytest.raises(TimezoneMismatchError):
+        Schedule.from_json(payload)
+
+
+@pytest.mark.parametrize(
+    ("payload", "reason"),
+    [
+        ("not json at all", "строка не JSON"),
+        ("[]", "конверт — массив, не объект"),
+        ("5", "конверт — число, не объект"),
+        ("null", "конверт — null, не объект"),
+        ('"just a string"', "конверт — строка, не объект"),
+        ('{"version": 1, "policy": "banana", "spans": []}', "неизвестная policy"),
+        ('{"version": 1, "spans": 42}', "spans — не массив"),
+        ('{"version": 1, "spans": ["notadict"]}', "элемент spans — не объект"),
+        ('{"version": 1, "spans": [{"start": "2026-06-08T09:00:00"}]}', "нет ключа end"),
+        (
+            '{"version": 1, "spans": [{"start": "not-a-date", "end": "2026-06-08T10:00:00"}]}',
+            "start — не ISO 8601",
+        ),
+    ],
+)
+def test_from_json_malformed_payload_raises_chronoset_error(payload: str, reason: str) -> None:
+    """Любой изъян конверта → ``ChronosetError``, а не «голый» stdlib-эксепшн (§8, §11).
+
+    Контракт §11 — ловить всё одним ``except ChronosetError``. Без валидации структуры
+    ``json.loads(...).get(...)`` на не-объекте дал бы ``AttributeError``, битая ``policy`` —
+    ``ValueError``, отсутствующий ключ span'а — ``KeyError``: все они минуют доменный
+    контракт. Проверяем, что каждый случай (``reason``) заворачивается в ``ChronosetError``.
+    """
+    with pytest.raises(ChronosetError):
         Schedule.from_json(payload)
 
 
