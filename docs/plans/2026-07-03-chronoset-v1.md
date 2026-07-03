@@ -392,11 +392,11 @@
 
 **Спец:** docs/spec/chronoset-v1.md — §13, §14, §16.2 Э7, §18
 
-- [ ] написать `CHANGELOG.md` (первый релиз `0.1.0`, Keep a Changelog); подтвердить `version="0.1.0"` в `pyproject.toml` (SemVer старт, §13)
-- [ ] аудит ADR: все ADR (`0001…`) в статусе `Accepted` (или `Superseded` со ссылкой); в журнале `docs/adr/README.md` нет блокеров — только осознанно отложенное в V1.x/V2
-- [ ] локально прогнать `python -m build` + `twine check dist/*` — пакет собирается и валиден
-- [ ] проверить готовность `release.yml` (тег `vX.Y.Z` → TestPyPI → PyPI Trusted Publishing) и корректность `[project.urls]`/классификаторов
-- [ ] прогнать полный `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей
+- [x] написать `CHANGELOG.md` (первый релиз `0.1.0`, Keep a Changelog); подтвердить `version="0.1.0"` в `pyproject.toml` (SemVer старт, §13) *(Keep a Changelog 1.1.0 + SemVer + политика pre-1.0; секция `[0.1.0]` покрывает весь scope §16.1. `version` — `dynamic` из `src/chronoset/__init__.py::__version__ = "0.1.0"`; сборка дала `chronoset-0.1.0`)*
+- [x] аудит ADR: все ADR (`0001…`) в статусе `Accepted` (или `Superseded` со ссылкой); в журнале `docs/adr/README.md` нет блокеров — только осознанно отложенное в V1.x/V2 *(все 17 ADR `0001…0017` — `Accepted`; журнал: Q1–Q4 закрыты тестами/ADR, единственный открытый Q5 — осознанно отложенный пересмотр min Python в V1.x, не блокер)*
+- [x] локально прогнать `python -m build` + `twine check dist/*` — пакет собирается и валиден *(sdist+wheel `0.1.0`, Metadata 2.4/PEP 639; `twine check` — `PASSED` без предупреждений. Добавлено `readme = "README.md"` в `[project]` — иначе карточка PyPI пуста; локальный `twine` требовал `packaging>=24.2` для валидации PEP 639, в CII ставится свежим)*
+- [x] проверить готовность `release.yml` (тег `vX.Y.Z` → TestPyPI → PyPI Trusted Publishing) и корректность `[project.urls]`/классификаторов *(`release.yml`: `v*.*.*` → build → TestPyPI → PyPI, Trusted Publishing/OIDC с environments; `[project.urls]` Homepage/Documentation/Issues/Changelog по §14; классификаторы — Alpha, Python 3.10–3.14, `Typing :: Typed`)*
+- [x] прогнать полный `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей *(453 passed; покрытие ядра 100%; `mypy --strict` — 30 файлов без ошибок; `ruff check` + `ruff format --check` — чисто)*
       *(Пуш тега `v0.1.0`, публикация на PyPI/TestPyPI, деплой Pages — внешние, см. Post-Completion.)*
 
 ### Task 24: Финальная приёмка V1.0

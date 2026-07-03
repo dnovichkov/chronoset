@@ -6,6 +6,9 @@ build-backend = "hatchling.build"
 name = "chronoset"
 dynamic = ["version"]
 description = "Immutable, domain-agnostic schedules of time intervals (spans with metadata)."
+# README как long_description страницы PyPI (§15 «README-дисциплина»): без него
+# карточка пакета пуста. Content-Type — text/markdown (по расширению .md).
+readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
