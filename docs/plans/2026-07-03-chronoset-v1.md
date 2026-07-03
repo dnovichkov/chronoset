@@ -118,11 +118,11 @@
 
 **Спец:** docs/spec/chronoset-v1.md — §12, §12.5, §13
 
-- [ ] настроить `ruff` (check + format) и `mypy` в режиме `--strict` на `src/chronoset`
-- [ ] настроить `pytest` (в т.ч. `--doctest-modules`) и `pytest-cov` с порогом покрытия ядра **≥95%** (`--cov-fail-under=95` на `span,schedule,algorithms,relations,serialization`); Hypothesis-профиль для CI
-- [ ] `.pre-commit-config.yaml`: `ruff`, `ruff-format`, `mypy`, `check-toml`, `end-of-file-fixer`, `trailing-whitespace` (§13)
-- [ ] написать тест-заглушку, подтверждающий, что раннер и coverage-плагин видят пакет (напр. тривиальный property-тест Hypothesis)
-- [ ] прогнать `mypy --strict`, `ruff check`, `ruff format --check`, `pytest` на каркасе — зелёное перед следующей задачей
+- [x] настроить `ruff` (check + format) и `mypy` в режиме `--strict` на `src/chronoset`
+- [x] настроить `pytest` (в т.ч. `--doctest-modules`) и `pytest-cov` с порогом покрытия ядра **≥95%** (`--cov-fail-under=95` на `span,schedule,algorithms,relations,serialization`); Hypothesis-профиль для CI
+- [x] `.pre-commit-config.yaml`: `ruff`, `ruff-format`, `mypy`, `check-toml`, `end-of-file-fixer`, `trailing-whitespace` (§13)
+- [x] написать тест-заглушку, подтверждающий, что раннер и coverage-плагин видят пакет (напр. тривиальный property-тест Hypothesis)
+- [x] прогнать `mypy --strict`, `ruff check`, `ruff format --check`, `pytest` на каркасе — зелёное перед следующей задачей
 
 ### Task 3: [Э0] ADR-практика, журнал вопросов, PR-гейт
 

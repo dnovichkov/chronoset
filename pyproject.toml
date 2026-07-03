@@ -51,3 +51,83 @@ path = "src/chronoset/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/chronoset"]
+
+# ── Инструменты качества (Task 2 [Э0], спека §12/§12.5/§13) ──────────────────
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort — сортировка импортов (ruff format её не делает)
+    "N",   # pep8-naming
+    "UP",  # pyupgrade — современный синтаксис для py>=3.10
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "SIM", # flake8-simplify
+    "PT",  # flake8-pytest-style
+    "D",   # pydocstyle — docstring'и первого класса (doctest-гейт §15)
+    "RUF", # ruff-specific
+]
+ignore = [
+    "D203",   # 1 пустая строка перед классом — конфликтует с D211
+    "D213",   # summary со 2-й строки — конфликтует с D212
+    # Проект русскоязычный: анти-гомоглифные проверки ложно срабатывают на
+    # кириллице (с/а/е) и типографском тире (–/—) в docstring'ах/комментариях.
+    "RUF001", # ambiguous-unicode в строковых литералах
+    "RUF002", # ambiguous-unicode в docstring'ах
+    "RUF003", # ambiguous-unicode в комментариях
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.isort]
+known-first-party = ["chronoset"]
+
+[tool.ruff.lint.per-file-ignores]
+# Тестам docstring не обязателен (D1xx); присутствующие — всё равно форматируются.
+"tests/**" = ["D1"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+mypy_path = "src"
+files = ["src/chronoset", "tests"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+# --doctest-modules гоняет примеры из docstring'ов (§13/§15); coverage-порог —
+# не здесь, а в [tool.coverage.report], чтобы голый `pytest` оставался лёгким.
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+    "--doctest-modules",
+    "--import-mode=importlib",
+]
+testpaths = ["src/chronoset", "tests"]
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+# Порог ядра ≥95% (§12). В CI измеряется точечно по 5 core-модулям:
+#   pytest --cov=chronoset.span --cov=chronoset.schedule --cov=chronoset.algorithms \
+#          --cov=chronoset.relations --cov=chronoset.serialization
+# (exceptions/recurrence/__init__ в порог не входят). fail_under срабатывает только
+# когда coverage реально собирается (--cov), поэтому голый `pytest` не блокируется.
+show_missing = true
+fail_under = 95
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "@(typing\\.)?overload",
+    "^\\s*\\.\\.\\.\\s*$",
+]

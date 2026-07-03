@@ -1,0 +1,32 @@
+# pre-commit — локальный гейт качества (спека §13).
+# Ревизии обновляются командой `pre-commit autoupdate`.
+minimum_pre_commit_version: "3.5.0"
+
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.20
+    hooks:
+      - id: ruff # линтер (с автопочинкой)
+        args: [--fix]
+      - id: ruff-format # форматтер
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.13.0
+    hooks:
+      - id: mypy
+        args: [--strict]
+        # mypy в pre-commit ставится в изолированное окружение — тянем сюда
+        # зависимости, нужные для разрешения импортов в src/ и tests/.
+        additional_dependencies:
+          - typing_extensions>=4.4
+          - python-dateutil>=2.8
+          - types-python-dateutil
+          - pytest
+          - hypothesis
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-toml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace

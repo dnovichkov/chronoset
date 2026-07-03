@@ -8,6 +8,11 @@ venv/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.hypothesis/
+# coverage.py — данные/отчёты покрытия (артефакты прогона pytest-cov)
+.coverage
+.coverage.*
+htmlcov/
 
 # --- Node / frontend ---
 node_modules/
