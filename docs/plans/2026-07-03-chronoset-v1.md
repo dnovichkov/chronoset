@@ -170,12 +170,12 @@
 
 **Спец:** docs/spec/chronoset-v1.md — §7.1, §4, §6 (ADR-002/003/010), §17.6, §12.4.1
 
-- [ ] написать тесты (Red): `test_span_rejects_non_positive_duration` (`end <= start` → `InvalidSpanError`, §12.4.1); валидный span создаётся; `duration` возвращает `timedelta`
-- [ ] написать тесты краёв: смешение naive/aware в одном `Span` (`start` aware, `end` naive) → `TimezoneMismatchError` (§17.6, span-уровень)
-- [ ] реализовать `Span(Generic[T])` как `@dataclass(frozen=True, slots=True)` с полями `start`/`end`/`data`; `T = TypeVar("T", default=None)` через `typing_extensions` (PEP 696, ADR-010); дефолт поля — точечный `cast(T, None)`
-- [ ] реализовать `__post_init__` (инварианты `end > start`, согласованность tz) и `@property duration`; добавить сигнатуры-заглушки `to_dict`/`from_dict` (полная реализация — Э5)
-- [ ] зафиксировать ADR: `0003` (спека ADR-002 иммутабельность), `0004` (ADR-003 позиция=datetime), `0011` (ADR-010 typing_extensions/PEP 696) → статус `Accepted`
-- [ ] прогнать `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей
+- [x] написать тесты (Red): `test_span_rejects_non_positive_duration` (`end <= start` → `InvalidSpanError`, §12.4.1); валидный span создаётся; `duration` возвращает `timedelta`
+- [x] написать тесты краёв: смешение naive/aware в одном `Span` (`start` aware, `end` naive) → `TimezoneMismatchError` (§17.6, span-уровень)
+- [x] реализовать `Span(Generic[T])` как `@dataclass(frozen=True, slots=True)` с полями `start`/`end`/`data`; `T = TypeVar("T", default=None)` через `typing_extensions` (PEP 696, ADR-010); дефолт поля — точечный `cast(T, None)`
+- [x] реализовать `__post_init__` (инварианты `end > start`, согласованность tz) и `@property duration`; добавить сигнатуры-заглушки `to_dict`/`from_dict` (полная реализация — Э5)
+- [x] зафиксировать ADR: `0003` (спека ADR-002 иммутабельность), `0004` (ADR-003 позиция=datetime), `0011` (ADR-010 typing_extensions/PEP 696) → статус `Accepted`
+- [x] прогнать `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей
 
 ### Task 7: [Э1] `Span` — геометрия: `overlaps`/`contains_point`/`abuts`/`intersection` (ADR-001)
 

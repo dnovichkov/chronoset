@@ -1,12 +1,12 @@
 # ADR-0011: `typing_extensions` — единственная зависимость ядра (PEP 696)
 
-- **Статус:** Proposed
+- **Статус:** Accepted
 - **Дата:** 2026-07-03
 - **Источник спецификации:** `docs/spec/chronoset-v1.md` §6 (решение **ADR-010**)
-- **Финализация:** переводится в `Accepted` в Task 6 (`TypeVar` с default для `Span`).
+- **Финализация:** принято в Task 6 (`TypeVar` с default для `Span`).
 
-> Заготовка (`Proposed`). Решение зафиксировано спекой; ADR доводится до `Accepted`
-> вместе с реализацией дженерика `Span[T]`.
+> Принято в Task 6: `T = TypeVar("T", default=None)` из `typing_extensions`; дефолт
+> поля `data` — `cast(T, None)`. Проверено `mypy --strict` на Python 3.10 (target).
 
 ## Контекст
 

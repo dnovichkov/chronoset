@@ -19,6 +19,7 @@ from chronoset.exceptions import (
     RecurrenceError,
     TimezoneMismatchError,
 )
+from chronoset.span import Span
 
 __version__ = "0.1.0"
 
@@ -27,5 +28,6 @@ __all__ = [
     "ConflictError",
     "InvalidSpanError",
     "RecurrenceError",
+    "Span",
     "TimezoneMismatchError",
 ]
