@@ -339,11 +339,11 @@
 
 **Спец:** docs/spec/chronoset-v1.md — §7.2, §8, §17.3, §17.4, §12.1, §12.2
 
-- [ ] написать golden-тест формата (§8): поля `version=1`, `policy`, `spans[]`; порядок span'ов по `(start, end)` (§17.4)
-- [ ] написать property round-trip (§12.1, §12.2): `from_json(to_json(s)) == s` для **JSON-точных** `data` (Hypothesis-стратегия генерирует `str`/числа/`bool`/`None`/`dict`/`list` из них — **без** кортежей, `datetime`, `set`); включая совпадение `policy` (§17.3), aware и naive, нехешируемые `dict`-`data`
-- [ ] написать тесты краёв: неизвестная `version` → понятная реакция; отсутствие поля `policy` → `allow` (§8)
-- [ ] реализовать `Schedule.to_json(data_encoder=None, indent=None)` и `from_json(s, data_decoder=None)` (сохранение `policy`, поле `version`, хуки encoder/decoder)
-- [ ] **Готово-когда Э5:** property round-trip зелёный (aware/naive и нехешируемые `data`); покрытие `serialization.py` ≥95% — проверить прогоном `pytest --cov` + `mypy --strict` + `ruff`
+- [x] написать golden-тест формата (§8): поля `version=1`, `policy`, `spans[]`; порядок span'ов по `(start, end)` (§17.4)
+- [x] написать property round-trip (§12.1, §12.2): `from_json(to_json(s)) == s` для **JSON-точных** `data` (Hypothesis-стратегия генерирует `str`/числа/`bool`/`None`/`dict`/`list` из них — **без** кортежей, `datetime`, `set`); включая совпадение `policy` (§17.3), aware и naive, нехешируемые `dict`-`data`
+- [x] написать тесты краёв: неизвестная `version` → понятная реакция; отсутствие поля `policy` → `allow` (§8)
+- [x] реализовать `Schedule.to_json(data_encoder=None, indent=None)` и `from_json(s, data_decoder=None)` (сохранение `policy`, поле `version`, хуки encoder/decoder)
+- [x] **Готово-когда Э5:** property round-trip зелёный (aware/naive и нехешируемые `data`); покрытие `serialization.py` ≥95% — проверить прогоном `pytest --cov` + `mypy --strict` + `ruff`
 
 *── Этап Э6: повторения — extra `[recurrence]` (§16.2 Э6). ──*
 

@@ -1,33 +1,44 @@
 """Сериализация JSON: round-trip ``Span``/``Schedule`` (ISO 8601, aware/naive).
 
 Модуль держит **переиспользуемые** функции сериализации, к которым делегируют публичные
-методы: :meth:`chronoset.span.Span.to_dict`/``from_dict`` (Task 18) и — на Task 19 —
-``Schedule.to_json``/``from_json``, которые собирают/разбирают список span'ов теми же
-:func:`span_to_dict`/:func:`span_from_dict`.
+методы: :meth:`chronoset.span.Span.to_dict`/``from_dict`` (Task 18) и
+:meth:`chronoset.schedule.Schedule.to_json`/``from_json`` (Task 19) — последние собирают
+и разбирают список span'ов теми же :func:`span_to_dict`/:func:`span_from_dict`, добавляя
+конверт ``{"version", "policy", "spans"}`` (§8).
 
 Контракт round-trip (§8): ``start``/``end`` пишутся как ISO 8601 через
 :meth:`datetime.datetime.isoformat` — со смещением для aware, без — для naive; обратно
 парсятся :meth:`datetime.datetime.fromisoformat`, документированной **инверсией**
 ``isoformat`` (поэтому awareness сохраняется на 3.10+). ``data`` на уровне ``Span`` —
 чистый проброс: словарь получает объект ``data`` как есть, кодирование в строку JSON
-происходит уровнем выше (``Schedule.to_json``). Не-JSON-точные ``data`` (``set``,
-``datetime``, dataclass) готовятся к последующему ``json.dumps`` парными хуками
+происходит уровнем ``Schedule.to_json`` (общий ``json.dumps`` всего конверта). Не-JSON-точные
+``data`` (``set``, ``datetime``, dataclass) готовятся к ``json.dumps`` парными хуками
 ``data_encoder``/``data_decoder`` — это ответственность вызывающего кода (§8).
 
-Импорт устроен так, чтобы не образовать цикл: этот модуль импортирует ``Span`` на
-верхнем уровне (как :mod:`chronoset.algorithms`), а ``span.py`` тянет отсюда функции
-**лениво**, внутри методов, — поэтому ``span`` остаётся листом графа импортов.
+Формат конверта (§8) — ``{"version": 1, "policy": "allow"|"forbid", "spans": [...]}``:
+``version`` фиксирует формат (несовпадение → :class:`ChronosetError`: читать чужой формат
+вслепую небезопасно, поэтому строгая, а не «умолчательная», реакция); ``policy``
+восстанавливает режим конфликтов (:class:`ConflictPolicy`) для корректного
+``from_json(to_json(s)) == s`` по §17.3 (при отсутствии поля — ``allow``, §8); ``spans``
+идут в порядке хранения ``Schedule`` — по ключу ``(start, end)`` (§17.4).
 
-Спецификация: ``docs/spec/chronoset-v1.md`` §7.1, §7.2, §8.
+Импорт устроен так, чтобы не образовать цикл: этот модуль импортирует ``Span``/``Schedule``
+на верхнем уровне, а ``span.py``/``schedule.py`` тянут отсюда функции **лениво**, внутри
+методов, — поэтому оба остаются без обратного ребра к сериализации в графе импортов.
+
+Спецификация: ``docs/spec/chronoset-v1.md`` §7.1, §7.2, §8, §17.3, §17.4.
 """
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from typing_extensions import TypeVar
 
+from chronoset.exceptions import ChronosetError
+from chronoset.schedule import ConflictPolicy, Schedule
 from chronoset.span import Span
 
 if TYPE_CHECKING:
@@ -36,6 +47,10 @@ if TYPE_CHECKING:
 # Дженерик по метаданным — как у ``Span`` (PEP 696, ADR-010): умолчание ``None`` даёт
 # ``span_from_dict(d) -> Span[None]``, когда декодер не задан.
 T = TypeVar("T", default=None)
+
+# Версия формата сериализации (§8). Пишется в поле ``version`` и требуется точным при
+# чтении: единственная поддерживаемая версия V1.0 — ``1``.
+SCHEDULE_VERSION = 1
 
 
 def span_to_dict(span: Span[T], data_encoder: Callable[[T], Any] | None = None) -> dict[str, Any]:
@@ -81,3 +96,71 @@ def span_from_dict(d: dict[str, Any], data_decoder: Callable[[Any], T] | None = 
     raw: Any = d.get("data")
     data: T = raw if data_decoder is None else data_decoder(raw)
     return Span(start, end, data)
+
+
+def schedule_to_json(
+    schedule: Schedule[T],
+    data_encoder: Callable[[T], Any] | None = None,
+    indent: int | None = None,
+) -> str:
+    """Сериализовать ``schedule`` в JSON-строку конверта ``{version, policy, spans}`` (§8).
+
+    Собирает конверт формата §8 и один раз пропускает его через :func:`json.dumps`:
+
+    - ``version`` — :data:`SCHEDULE_VERSION` (``1``): маркер формата для :func:`schedule_from_json`;
+    - ``policy`` — строковое значение :class:`~chronoset.schedule.ConflictPolicy`
+      (``"allow"``/``"forbid"``); сохранение режима делает ``from_json(to_json(s)) == s``
+      корректным по §17.3;
+    - ``spans`` — каждый span через :func:`span_to_dict` в порядке хранения ``Schedule`` по
+      ``(start, end)`` (§17.4); ``data_encoder`` (если задан) готовит не-JSON-точные ``data``
+      к общему ``json.dumps``.
+
+    Args:
+        schedule: расписание для сериализации.
+        data_encoder: необязательный кодировщик ``data`` каждого span'а (§8).
+        indent: отступ для «pretty»-вывода; проброс в :func:`json.dumps` (``None`` — компактно).
+
+    Returns:
+        JSON-строка вида ``{"version": 1, "policy": ..., "spans": [...]}`` (§8).
+    """
+    payload: dict[str, Any] = {
+        "version": SCHEDULE_VERSION,
+        "policy": schedule.policy.value,
+        "spans": [span_to_dict(span, data_encoder) for span in schedule],
+    }
+    return json.dumps(payload, indent=indent)
+
+
+def schedule_from_json(s: str, data_decoder: Callable[[Any], T] | None = None) -> Schedule[T]:
+    """Восстановить ``Schedule`` из JSON-строки ``s`` (§8), обратно к :func:`schedule_to_json`.
+
+    Разбирает конверт §8: сверяет ``version`` (несовпадение — включая отсутствие поля —
+    → :class:`~chronoset.exceptions.ChronosetError`: интерпретировать незнакомый формат
+    вслепую небезопасно, поэтому реакция строгая, в отличие от «умолчательного» ``policy``);
+    восстанавливает :class:`~chronoset.schedule.ConflictPolicy` из поля ``policy`` (при
+    отсутствии — ``allow``, §8); разбирает каждый span :func:`span_from_dict` и пересобирает
+    ``Schedule`` — его конструктор заново сортирует состав по ``(start, end)`` и проверяет
+    инварианты (единообразие tz; при ``FORBID`` — отсутствие пересечений), поэтому битый
+    конверт не создаст нарушающее инварианты расписание.
+
+    Args:
+        s: JSON-строка конверта (см. :func:`schedule_to_json`).
+        data_decoder: необязательный декодер ``data``, парный к ``data_encoder`` (§8).
+
+    Returns:
+        Восстановленный ``Schedule[T]`` с исходными span'ами и ``policy``.
+
+    Raises:
+        ChronosetError: поле ``version`` не равно :data:`SCHEDULE_VERSION` (или отсутствует).
+    """
+    payload: Any = json.loads(s)
+    version = payload.get("version")
+    if version != SCHEDULE_VERSION:
+        raise ChronosetError(
+            f"unsupported chronoset serialization version {version!r}: this build reads "
+            f"only version {SCHEDULE_VERSION} (§8); re-export with a matching chronoset "
+            f"release or migrate the payload"
+        )
+    policy = ConflictPolicy(payload.get("policy", ConflictPolicy.ALLOW.value))
+    spans = [span_from_dict(raw, data_decoder) for raw in payload.get("spans", [])]
+    return Schedule(spans, policy=policy)

@@ -725,6 +725,82 @@ class Schedule(Generic[T]):
         self._require_argument_awareness(within_end)
         return algorithms.free_slots(self._spans, within, min_duration)
 
+    def to_json(
+        self,
+        *,
+        data_encoder: Callable[[T], Any] | None = None,
+        indent: int | None = None,
+    ) -> str:
+        """Сериализовать расписание в JSON-строку конверта ``{version, policy, spans}`` (§8).
+
+        Делегирует :func:`chronoset.serialization.schedule_to_json`: пишет поле ``version``
+        (маркер формата), сериализует ``policy`` (:class:`ConflictPolicy` — сохранение
+        режима делает round-trip корректным по §17.3) и список span'ов в порядке хранения
+        ``(start, end)`` (§17.4). ``start``/``end`` — ISO 8601 (со смещением для aware, без
+        — для naive; awareness сохраняется). ``data`` обязана быть JSON-совместимой; для
+        прочих типов передайте ``data_encoder``, кодирующий ``data`` в JSON-точное значение
+        (парно к ``data_decoder`` из :meth:`from_json`, §8). ``indent`` пробрасывается в
+        :func:`json.dumps` для «pretty»-вывода.
+
+        Args:
+            data_encoder: необязательный кодировщик не-JSON-точных ``data`` (§8).
+            indent: отступ для форматированного вывода; ``None`` — компактно.
+
+        Returns:
+            JSON-строка вида ``{"version": 1, "policy": ..., "spans": [...]}`` (§8).
+
+        Example:
+            >>> import json
+            >>> from datetime import datetime as dt
+            >>> from chronoset import Schedule, Span
+            >>> s = Schedule([Span(dt(2026, 6, 8, 9), dt(2026, 6, 8, 10), {"label": "Standup"})])
+            >>> parsed = json.loads(s.to_json())
+            >>> parsed["version"], parsed["policy"]
+            (1, 'allow')
+            >>> Schedule.from_json(s.to_json()) == s  # round-trip без потерь
+            True
+        """
+        # Ленивый импорт рвёт цикл schedule↔serialization: ``serialization`` тянет
+        # ``Schedule`` на верхнем уровне, поэтому ``schedule`` импортирует его лишь в вызове.
+        from chronoset.serialization import schedule_to_json
+
+        return schedule_to_json(self, data_encoder, indent)
+
+    @classmethod
+    def from_json(cls, s: str, *, data_decoder: Callable[[Any], T] | None = None) -> Schedule[T]:
+        """Восстановить ``Schedule`` из JSON-строки ``s`` (§8), обратный к :meth:`to_json`.
+
+        Делегирует :func:`chronoset.serialization.schedule_from_json`: сверяет ``version``
+        (несовпадение — включая отсутствие поля — → :class:`~chronoset.exceptions.ChronosetError`:
+        читать незнакомый формат вслепую небезопасно), восстанавливает ``policy`` (при
+        отсутствии поля — ``allow``, §8) и разбирает span'ы (:meth:`Span.from_dict`).
+        Расписание **пересобирается конструктором**, поэтому его инварианты (единообразие
+        awareness; при ``FORBID`` — отсутствие пересечений) проверяются и при десериализации.
+        Инвариант round-trip: ``from_json(to_json(s)) == s`` (включая ``policy``, §17.3) для
+        JSON-точных ``data`` либо при парных ``data_encoder``/``data_decoder`` (§8).
+
+        Args:
+            s: JSON-строка конверта (см. :meth:`to_json`).
+            data_decoder: необязательный декодер ``data``, парный к ``data_encoder`` (§8).
+
+        Returns:
+            Восстановленный ``Schedule[T]`` с исходными span'ами и ``policy``.
+
+        Raises:
+            ChronosetError: поле ``version`` не равно поддерживаемому (или отсутствует, §8).
+
+        Example:
+            >>> from chronoset import ConflictPolicy, Schedule
+            >>> restored = Schedule.from_json('{"version": 1, "policy": "forbid", "spans": []}')
+            >>> restored.policy
+            <ConflictPolicy.FORBID: 'forbid'>
+            >>> len(restored)
+            0
+        """
+        from chronoset.serialization import schedule_from_json
+
+        return schedule_from_json(s, data_decoder)
+
     def _require_argument_awareness(self, moment: datetime) -> None:
         """Свериться, что awareness ``moment`` совпадает с режимом непустого расписания (§17.6).
 
