@@ -183,11 +183,11 @@
 
 **Спец:** docs/spec/chronoset-v1.md — §7.1, §6 (ADR-001), §17.5, §17.7, §12.4.2
 
-- [ ] написать тесты (Red): `test_two_spans_overlap` (§12.4.2); `overlaps` истинно при положительном пересечении и ложно для смежных `[09,10)`/`[10,11)` (полуоткрытость, ADR-001)
-- [ ] написать тесты краёв: `contains_point` по полуоткрытости (`start <= t < end`, конец не входит); `abuts` истинно для стыка без пересечения; `intersection` смежных/непересекающихся → `None` (§17.7); коммутативность `a.intersection(b) == b.intersection(a)`
-- [ ] реализовать `overlaps`, `contains_point`, `abuts`, `intersection(other) -> Span[None] | None`
-- [ ] зафиксировать ADR `0002` (спека ADR-001 полуоткрытые интервалы) → статус `Accepted`
-- [ ] прогнать `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей
+- [x] написать тесты (Red): `test_two_spans_overlap` (§12.4.2); `overlaps` истинно при положительном пересечении и ложно для смежных `[09,10)`/`[10,11)` (полуоткрытость, ADR-001)
+- [x] написать тесты краёв: `contains_point` по полуоткрытости (`start <= t < end`, конец не входит); `abuts` истинно для стыка без пересечения; `intersection` смежных/непересекающихся → `None` (§17.7); коммутативность `a.intersection(b) == b.intersection(a)`
+- [x] реализовать `overlaps`, `contains_point`, `abuts`, `intersection(other) -> Span[None] | None`
+- [x] зафиксировать ADR `0002` (спека ADR-001 полуоткрытые интервалы) → статус `Accepted`
+- [x] прогнать `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей
 
 ### Task 8: [Э1] `Span` — равенство, хеш, `with_data` (§17.1–17.2; критерий готовности Э1)
 

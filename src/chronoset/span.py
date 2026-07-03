@@ -13,9 +13,10 @@ slots=True)`` (иммутабельность, ADR-002), поэтому приг
 PEP 696 (``typing_extensions.TypeVar``, ADR-010), поэтому ``Span(a, b)`` выводится
 как ``Span[None]``, а ``Span(a, b, "x")`` — как ``Span[str]``.
 
-Геометрия (``overlaps``/``contains_point``/``abuts``/``intersection``), отношения
-Аллена (``relation``/``with_data``) и сериализация (``to_dict``/``from_dict``)
-добавляются в задачах Э1/Э2/Э5; здесь — каркас, инварианты и ``duration``.
+Геометрия (``overlaps``/``contains_point``/``abuts``/``intersection``) реализована
+здесь по полуоткрытой семантике (ADR-001): смежные ``[09,10)``/``[10,11)`` **не**
+пересекаются, но стыкуются. Отношения Аллена (``relation``/``with_data``) и
+сериализация (``to_dict``/``from_dict``) добавляются в задачах Э2/Э5.
 
 Спецификация: docs/spec/chronoset-v1.md §7.1, §4, §6 (ADR-001…003, ADR-010), §17.6.
 """
@@ -108,6 +109,75 @@ class Span(Generic[T]):
     def duration(self) -> timedelta:
         """Длительность интервала как ``timedelta`` (всегда строго положительна)."""
         return self.end - self.start
+
+    def overlaps(self, other: Span[Any]) -> bool:
+        """Вернуть ``True`` при **положительном** пересечении с ``other`` (ADR-001).
+
+        Полуоткрытость ``[start, end)`` делает смежные интервалы непересекающимися:
+        для ``[09,10)`` и ``[10,11)`` результат ложен (граница не учитывается дважды).
+        Симметрично: ``a.overlaps(b) == b.overlaps(a)``.
+
+        Example:
+            >>> a = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 11))
+            >>> a.overlaps(Span(datetime(2026, 7, 3, 10), datetime(2026, 7, 3, 12)))
+            True
+            >>> a.overlaps(Span(datetime(2026, 7, 3, 11), datetime(2026, 7, 3, 12)))
+            False
+        """
+        return self.start < other.end and other.start < self.end
+
+    def contains_point(self, t: datetime) -> bool:
+        """Вернуть ``True``, если точка ``t`` лежит в ``[start, end)`` (``start <= t < end``).
+
+        Начало включается, конец — нет (полуоткрытость, ADR-001).
+
+        Example:
+            >>> span = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 10))
+            >>> span.contains_point(datetime(2026, 7, 3, 9))
+            True
+            >>> span.contains_point(datetime(2026, 7, 3, 10))
+            False
+        """
+        return self.start <= t < self.end
+
+    def abuts(self, other: Span[Any]) -> bool:
+        """Вернуть ``True``, если интервалы **стыкуются без пересечения** (§17.5).
+
+        Стык — это ровно совпадение конца одного с началом другого
+        (``self.end == other.start`` или ``other.end == self.start``): отношения
+        Аллена ``MEETS``/``MET_BY``. В силу полуоткрытости стык и пересечение
+        взаимоисключающи. Симметрично.
+
+        Example:
+            >>> a = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 10))
+            >>> b = Span(datetime(2026, 7, 3, 10), datetime(2026, 7, 3, 11))
+            >>> a.abuts(b)
+            True
+            >>> a.overlaps(b)
+            False
+        """
+        return self.end == other.start or other.end == self.start
+
+    def intersection(self, other: Span[Any]) -> Span[None] | None:
+        """Вернуть общий кусок как ``Span[None]`` или ``None``, если пересечения нет.
+
+        Пересечение — ``[max(start), min(end))``. Метаданные отбрасываются (``None``):
+        чьи ``data`` унаследовать, неопределимо. Для смежных/непересекающихся →
+        ``None`` (§17.7). Коммутативно: ``a.intersection(b) == b.intersection(a)``.
+
+        Example:
+            >>> a = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 11), "standup")
+            >>> b = Span(datetime(2026, 7, 3, 10), datetime(2026, 7, 3, 12), "review")
+            >>> a.intersection(b).duration
+            datetime.timedelta(seconds=3600)
+            >>> a.intersection(Span(datetime(2026, 7, 3, 11), datetime(2026, 7, 3, 12))) is None
+            True
+        """
+        start = max(self.start, other.start)
+        end = min(self.end, other.end)
+        if start < end:
+            return Span(start, end)
+        return None
 
     def to_dict(self, data_encoder: Callable[[T], Any] | None = None) -> dict[str, Any]:
         """Сериализовать span в JSON-совместимый ``dict`` (§8).
