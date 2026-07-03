@@ -73,7 +73,7 @@ def conflicts(spans: Sequence[Span[T]]) -> list[tuple[Span[T], Span[T]]]:
     Returns:
         Пары ``(earlier, later)`` пересекающихся span'ов в порядке ``(earlier, later)``.
 
-    Example:
+    Examples:
         >>> from datetime import datetime
         >>> from chronoset import Span
         >>> from chronoset.algorithms import conflicts
@@ -117,7 +117,7 @@ def is_conflict_free(spans: Sequence[Span[Any]]) -> bool:
     Returns:
         ``True`` ⟺ никакие два вхождения не пересекаются положительно.
 
-    Example:
+    Examples:
         >>> from datetime import datetime
         >>> from chronoset import Span
         >>> from chronoset.algorithms import is_conflict_free
@@ -204,7 +204,7 @@ def busy(
     Returns:
         Блоки занятости в порядке ``(start, end)``, непересекающиеся и с зазорами между собой.
 
-    Example:
+    Examples:
         >>> from datetime import datetime
         >>> from chronoset import Span
         >>> from chronoset.algorithms import busy
@@ -269,7 +269,7 @@ def free_slots(
     Returns:
         Свободные окна ``Span[None]`` в порядке ``(start, end)`` — непересекающиеся, внутри окна.
 
-    Example:
+    Examples:
         >>> from datetime import datetime
         >>> from chronoset import Span
         >>> from chronoset.algorithms import free_slots

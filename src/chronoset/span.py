@@ -102,7 +102,7 @@ class Span(Generic[T]):
         end: конец интервала (исключительно); строго позже ``start``.
         data: метаданные любого типа; по умолчанию ``None`` (PEP 696, ADR-010).
 
-    Example:
+    Examples:
         >>> from datetime import datetime
         >>> span = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 10), "standup")
         >>> span.duration
@@ -157,7 +157,7 @@ class Span(Generic[T]):
         для ``[09,10)`` и ``[10,11)`` результат ложен (граница не учитывается дважды).
         Симметрично: ``a.overlaps(b) == b.overlaps(a)``.
 
-        Example:
+        Examples:
             >>> a = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 11))
             >>> a.overlaps(Span(datetime(2026, 7, 3, 10), datetime(2026, 7, 3, 12)))
             True
@@ -171,7 +171,7 @@ class Span(Generic[T]):
 
         Начало включается, конец — нет (полуоткрытость, ADR-001).
 
-        Example:
+        Examples:
             >>> span = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 10))
             >>> span.contains_point(datetime(2026, 7, 3, 9))
             True
@@ -188,7 +188,7 @@ class Span(Generic[T]):
         Аллена ``MEETS``/``MET_BY``. В силу полуоткрытости стык и пересечение
         взаимоисключающи. Симметрично.
 
-        Example:
+        Examples:
             >>> a = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 10))
             >>> b = Span(datetime(2026, 7, 3, 10), datetime(2026, 7, 3, 11))
             >>> a.abuts(b)
@@ -205,7 +205,7 @@ class Span(Generic[T]):
         чьи ``data`` унаследовать, неопределимо. Для смежных/непересекающихся →
         ``None`` (§17.7). Коммутативно: ``a.intersection(b) == b.intersection(a)``.
 
-        Example:
+        Examples:
             >>> a = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 11), "standup")
             >>> b = Span(datetime(2026, 7, 3, 10), datetime(2026, 7, 3, 12), "review")
             >>> a.intersection(b).duration
@@ -232,7 +232,7 @@ class Span(Generic[T]):
         остальные девять означают положительное пересечение и однозначно определяются
         знаками сравнения начал и концов (:data:`_OVERLAP_RELATION`).
 
-        Example:
+        Examples:
             >>> a = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 11))
             >>> b = Span(datetime(2026, 7, 3, 10), datetime(2026, 7, 3, 12))
             >>> a.relation(b)
@@ -263,7 +263,7 @@ class Span(Generic[T]):
         (иммутабельность, ADR-002). Тип результата — ``Span[U]``: метод типобезопасно
         меняет параметр метаданных (``Span[str]`` → ``Span[dict]`` и т. п.).
 
-        Example:
+        Examples:
             >>> span = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 10), "standup")
             >>> span.with_data("review").data
             'review'
@@ -286,7 +286,7 @@ class Span(Generic[T]):
         Returns:
             Словарь ``{"start", "end", "data"}`` (§8).
 
-        Example:
+        Examples:
             >>> from datetime import datetime
             >>> span = Span(datetime(2026, 6, 8, 9), datetime(2026, 6, 8, 10), {"id": 7})
             >>> span.to_dict()
@@ -316,7 +316,7 @@ class Span(Generic[T]):
         Returns:
             Восстановленный ``Span[T]``.
 
-        Example:
+        Examples:
             >>> d = {"start": "2026-06-08T09:00:00+02:00",
             ...      "end": "2026-06-08T10:00:00+02:00", "data": {"label": "Standup"}}
             >>> restored = Span.from_dict(d)

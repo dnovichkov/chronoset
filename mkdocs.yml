@@ -60,10 +60,21 @@ markdown_extensions:
 
 nav:
   - Обзор: index.md
+  - Руководство: guide.md
+  - Таймзоны и DST: timezones.md
+  - Повторения: recurrence.md
+  - API-референс:
+      - Обзор: reference/index.md
+      - Span: reference/span.md
+      - Schedule: reference/schedule.md
+      - AllenRelation: reference/relations.md
+      - Алгоритмы: reference/algorithms.md
+      - Сериализация: reference/serialization.md
+      - Повторения (expand): reference/recurrence.md
+      - Исключения: reference/exceptions.md
 
 # Внутренние документы (спека, ADR, планы) лежат в docs/, но не входят в публичный
-# сайт V1-каркаса — исключаем из сборки, чтобы `--strict` не падал на «файл не в
-# nav». API-референс и страницы tz/DST и recurrence добавляются на Э7 (Task 22).
+# сайт — исключаем из сборки, чтобы `--strict` не падал на «файл не в nav».
 exclude_docs: |
   spec/
   adr/

@@ -124,24 +124,26 @@ def expand(
             ограничено ни ``within``, ни ``count``, ни собственной границей (§11, §9).
         ConflictError: ``policy=FORBID`` и вхождения пересекаются (§9, ADR-009).
 
-    Example:
-        Разворачивание еженедельного стендапа в двухнедельном окне. Пример
-        документационный (не doctest): требует extra ``[recurrence]`` и потому не
-        исполняется в core-only-прогоне CI::
+    Examples:
+        Разворачивание еженедельного стендапа в двухнедельном окне (пример
+        документационный: требует extra ``[recurrence]`` и потому не исполняется
+        как doctest в core-only-прогоне CI):
 
-            from datetime import datetime, timedelta
-            from zoneinfo import ZoneInfo
-            from chronoset.recurrence import expand
+        ```python
+        from datetime import datetime, timedelta
+        from zoneinfo import ZoneInfo
+        from chronoset.recurrence import expand
 
-            ams = ZoneInfo("Europe/Amsterdam")
-            standup = expand(
-                "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
-                dtstart=datetime(2026, 6, 8, 9, tzinfo=ams),
-                duration=timedelta(hours=1),
-                data={"label": "Standup"},
-                within=(datetime(2026, 6, 8, tzinfo=ams), datetime(2026, 6, 22, tzinfo=ams)),
-            )
-            # -> Schedule[dict]: по одному Span 09:00–10:00 локального на каждый будний день
+        ams = ZoneInfo("Europe/Amsterdam")
+        standup = expand(
+            "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+            dtstart=datetime(2026, 6, 8, 9, tzinfo=ams),
+            duration=timedelta(hours=1),
+            data={"label": "Standup"},
+            within=(datetime(2026, 6, 8, tzinfo=ams), datetime(2026, 6, 22, tzinfo=ams)),
+        )
+        # -> Schedule[dict]: по одному Span 09:00-10:00 локального на каждый будний день
+        ```
     """
     # Ленивый импорт — dateutil тянется только при вызове (граница extra, §5). Импорт
     # именно здесь даёт mypy типизированные ``rrulestr``/``rruleset`` из type-stubs, а

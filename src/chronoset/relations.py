@@ -41,7 +41,7 @@ class AllenRelation(Enum):
         MET_BY: обратное к ``MEETS``.
         AFTER: обратное к ``BEFORE``.
 
-    Example:
+    Examples:
         >>> AllenRelation.BEFORE.inverse
         <AllenRelation.AFTER: 'after'>
         >>> AllenRelation.EQUALS.inverse is AllenRelation.EQUALS
@@ -69,7 +69,7 @@ class AllenRelation(Enum):
         Инволютивно по построению (см. :data:`_INVERSE`): ``r.inverse.inverse == r``
         для всех 13 значений, а ``EQUALS`` — неподвижная точка.
 
-        Example:
+        Examples:
             >>> AllenRelation.OVERLAPS.inverse
             <AllenRelation.OVERLAPPED_BY: 'overlapped_by'>
             >>> AllenRelation.DURING.inverse.inverse is AllenRelation.DURING

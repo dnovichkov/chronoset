@@ -84,7 +84,7 @@ class ConflictPolicy(Enum):
         ALLOW: пересечения разрешены (мультимножество) — значение по умолчанию.
         FORBID: пересекающийся слот отклоняется; расписание бесконфликтно.
 
-    Example:
+    Examples:
         >>> ConflictPolicy.ALLOW.value
         'allow'
         >>> ConflictPolicy.FORBID.value
@@ -206,7 +206,7 @@ class Schedule(Generic[T]):
         TimezoneMismatchError: смешение naive и aware span'ов (§17.6).
         ConflictError: ``policy=FORBID`` и во входных данных есть пересечение (ADR-009).
 
-    Example:
+    Examples:
         >>> from datetime import datetime
         >>> from chronoset import Schedule, Span
         >>> schedule = Schedule([
@@ -254,7 +254,7 @@ class Schedule(Generic[T]):
     def policy(self) -> ConflictPolicy:
         """Политика конфликтов расписания — неизменна с момента создания (ADR-009).
 
-        Example:
+        Examples:
             >>> from chronoset import ConflictPolicy, Schedule
             >>> Schedule().policy
             <ConflictPolicy.ALLOW: 'allow'>
@@ -281,7 +281,7 @@ class Schedule(Generic[T]):
         концом не обязан быть последним в порядке хранения (напр. ``[09,18)`` стоит
         раньше ``[10,11)``, но задаёт верхнюю границу).
 
-        Example:
+        Examples:
             >>> from datetime import datetime
             >>> from chronoset import Schedule, Span
             >>> Schedule().bounds() is None
@@ -314,7 +314,7 @@ class Schedule(Generic[T]):
         нехешируемых ``data`` (``dict``, §17.2). Определение ``__eq__`` делает ``Schedule``
         нехешируемым (как ``list``) — это ожидаемо: расписание — коллекция, а не ключ.
 
-        Example:
+        Examples:
             >>> from datetime import datetime as dt
             >>> from chronoset import ConflictPolicy, Schedule, Span
             >>> a = Span(dt(2026, 7, 3, 9), dt(2026, 7, 3, 10), "x")
@@ -365,7 +365,7 @@ class Schedule(Generic[T]):
             ConflictError: ``policy=FORBID`` и ``span`` пересекает существующий (§11).
             TimezoneMismatchError: awareness ``span`` не совпадает с режимом (§17.6).
 
-        Example:
+        Examples:
             >>> from datetime import datetime as dt
             >>> from chronoset import ConflictPolicy, Schedule, Span
             >>> room = Schedule(
@@ -400,7 +400,7 @@ class Schedule(Generic[T]):
             ConflictError: ``policy=FORBID`` и в объединении есть пересечение (§11).
             TimezoneMismatchError: awareness одного из ``spans`` не совпадает с режимом (§17.6).
 
-        Example:
+        Examples:
             >>> from datetime import datetime as dt
             >>> from chronoset import Schedule, Span
             >>> base = Schedule([Span(dt(2026, 7, 3, 9), dt(2026, 7, 3, 10), "a")])
@@ -426,7 +426,7 @@ class Schedule(Generic[T]):
         «добавляющие» трансформации и запросы): span иной awareness просто ничему не равен
         (``datetime`` сравниваются через ``==`` без ошибки) — ничего не удаляется.
 
-        Example:
+        Examples:
             >>> from datetime import datetime as dt
             >>> from chronoset import Schedule, Span
             >>> a = Span(dt(2026, 7, 3, 9), dt(2026, 7, 3, 10), "x")
@@ -447,7 +447,7 @@ class Schedule(Generic[T]):
         от политики не зависит и не может нарушить ``FORBID`` — подмножество бесконфликтного
         расписания бесконфликтно.
 
-        Example:
+        Examples:
             >>> from datetime import datetime as dt
             >>> from chronoset import Schedule, Span
             >>> s = Schedule([
@@ -480,7 +480,7 @@ class Schedule(Generic[T]):
         Raises:
             TimezoneMismatchError: ``FORBID`` и awareness ``span`` не совпадает с режимом.
 
-        Example:
+        Examples:
             >>> from datetime import datetime
             >>> from chronoset import ConflictPolicy, Schedule, Span
             >>> room = Schedule(
@@ -515,7 +515,7 @@ class Schedule(Generic[T]):
         Raises:
             TimezoneMismatchError: awareness ``t`` не совпадает с режимом расписания (§17.6).
 
-        Example:
+        Examples:
             >>> from datetime import datetime as dt
             >>> from chronoset import Schedule, Span
             >>> s = Schedule([
@@ -550,7 +550,7 @@ class Schedule(Generic[T]):
         Raises:
             TimezoneMismatchError: awareness ``start`` или ``end`` не совпадает с режимом (§17.6).
 
-        Example:
+        Examples:
             >>> from datetime import datetime as dt
             >>> from chronoset import Schedule, Span
             >>> s = Schedule([
@@ -577,7 +577,7 @@ class Schedule(Generic[T]):
         Порядок пар детерминирован (по ``earlier``, затем ``later``), что фиксирует golden-вывод
         (§7.4). Сложность — O(n log n + k) по числу пар ``k``, без квадратичного перебора (ADR-007).
 
-        Example:
+        Examples:
             >>> from datetime import datetime as dt
             >>> from chronoset import Schedule, Span
             >>> s = Schedule([
@@ -599,7 +599,7 @@ class Schedule(Generic[T]):
         построению (инвариант ADR-009), но метод проверяет состав напрямую и от политики
         не зависит.
 
-        Example:
+        Examples:
             >>> from datetime import datetime as dt
             >>> from chronoset import Schedule, Span
             >>> adjacent = Schedule([
@@ -657,7 +657,7 @@ class Schedule(Generic[T]):
             Новый ``Schedule`` блоков занятости: без reducer'а — ``Schedule[None]``, с
             reducer'ом — ``Schedule[T]``; ``policy`` — как у исходного.
 
-        Example:
+        Examples:
             >>> from datetime import datetime as dt
             >>> from chronoset import Schedule, Span
             >>> s = Schedule([
@@ -708,7 +708,7 @@ class Schedule(Generic[T]):
         Raises:
             TimezoneMismatchError: awareness конца ``within`` не совпадает с режимом (§17.6).
 
-        Example:
+        Examples:
             >>> from datetime import datetime as dt, timedelta
             >>> from chronoset import Schedule, Span
             >>> s = Schedule([
@@ -749,7 +749,7 @@ class Schedule(Generic[T]):
         Returns:
             JSON-строка вида ``{"version": 1, "policy": ..., "spans": [...]}`` (§8).
 
-        Example:
+        Examples:
             >>> import json
             >>> from datetime import datetime as dt
             >>> from chronoset import Schedule, Span
@@ -789,7 +789,7 @@ class Schedule(Generic[T]):
         Raises:
             ChronosetError: поле ``version`` не равно поддерживаемому (или отсутствует, §8).
 
-        Example:
+        Examples:
             >>> from chronoset import ConflictPolicy, Schedule
             >>> restored = Schedule.from_json('{"version": 1, "policy": "forbid", "spans": []}')
             >>> restored.policy

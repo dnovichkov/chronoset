@@ -380,11 +380,11 @@
 
 **Спец:** docs/spec/chronoset-v1.md — §1, §15, §7.4, §18, §13
 
-- [ ] написать `README.md`: (1) дисклеймер «это НЕ планировщик задач» + тэглайн §1; (2) таблица семи операций (conflicts, busy, free_slots, at, overlapping, filter, relation); (3) quickstart-сценарий §7.4; (4) ссылка на сравнение с `portion`/`intervaltree`/`pandas`; политика стабильности pre-1.0
-- [ ] наполнить MkDocs (Material + `mkdocstrings`): страницы API-референса по модулям §5, руководство, страница tz/DST (§10), страница recurrence (§9)
-- [ ] написать/подключить doctest примеров §7.4 в docstring'ах — исполняются в `ci.yml` через `pytest --doctest-modules` (§13/§15)
-- [ ] проверить `pytest` (включая doctest quickstart §7.4) и `mkdocs build --strict` локально — оба зелёные
-- [ ] прогнать `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей
+- [x] написать `README.md`: (1) дисклеймер «это НЕ планировщик задач» + тэглайн §1; (2) таблица семи операций (conflicts, busy, free_slots, at, overlapping, filter, relation); (3) quickstart-сценарий §7.4; (4) ссылка на сравнение с `portion`/`intervaltree`/`pandas`; политика стабильности pre-1.0
+- [x] наполнить MkDocs (Material + `mkdocstrings`): страницы API-референса по модулям §5, руководство, страница tz/DST (§10), страница recurrence (§9) *(`docs/reference/{index,span,schedule,relations,algorithms,serialization,recurrence,exceptions}.md`, `docs/{guide,timezones,recurrence}.md`; nav в `mkdocs.yml`)*
+- [x] написать/подключить doctest примеров §7.4 в docstring'ах — исполняются в `ci.yml` через `pytest --doctest-modules` (§13/§15) *(quickstart §7.4 — doctest в `chronoset/__init__.py`; для корректного code-block-рендера mkdocstrings секции `Example:`→`Examples:` во всех модулях — griffe распознаёт только множественное число как examples-секцию)*
+- [x] проверить `pytest` (включая doctest quickstart §7.4) и `mkdocs build --strict` локально — оба зелёные *(453 passed; `mkdocs build --strict` exit 0, ноль warning)*
+- [x] прогнать `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей *(покрытие ядра 100%; mypy — чисто; ruff check + format — чисто)*
 
 ### Task 23: [Э7] CHANGELOG, аудит ADR/журнала, готовность релиза (критерий готовности Э7)
 
