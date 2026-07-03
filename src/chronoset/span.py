@@ -13,10 +13,12 @@ slots=True)`` (иммутабельность, ADR-002), поэтому приг
 PEP 696 (``typing_extensions.TypeVar``, ADR-010), поэтому ``Span(a, b)`` выводится
 как ``Span[None]``, а ``Span(a, b, "x")`` — как ``Span[str]``.
 
-Геометрия (``overlaps``/``contains_point``/``abuts``/``intersection``) реализована
-здесь по полуоткрытой семантике (ADR-001): смежные ``[09,10)``/``[10,11)`` **не**
-пересекаются, но стыкуются. Отношения Аллена (``relation``/``with_data``) и
-сериализация (``to_dict``/``from_dict``) добавляются в задачах Э2/Э5.
+Геометрия (``overlaps``/``contains_point``/``abuts``/``intersection``) и смена
+метаданных (``with_data``) реализованы здесь по полуоткрытой семантике (ADR-001):
+смежные ``[09,10)``/``[10,11)`` **не** пересекаются, но стыкуются. Равенство и хеш —
+поведение frozen dataclass по умолчанию (контракт кортежа полей ``(start, end, data)``,
+§17.1–17.2). Отношения Аллена (``relation``) и сериализация (``to_dict``/``from_dict``)
+добавляются в задачах Э2/Э5.
 
 Спецификация: docs/spec/chronoset-v1.md §7.1, §4, §6 (ADR-001…003, ADR-010), §17.6.
 """
@@ -38,6 +40,10 @@ if TYPE_CHECKING:
 # --strict (ADR-010). В stdlib default у TypeVar появился только в 3.13, поэтому
 # берётся рантайм-совместимый TypeVar из typing_extensions.
 T = TypeVar("T", default=None)
+
+# ``with_data`` меняет параметр метаданных: свежая переменная типа ``U`` **без** default
+# (новое значение обязательно) даёт вывод ``Span[str].with_data(d) -> Span[type(d)]``.
+U = TypeVar("U")
 
 
 def _is_aware(moment: datetime) -> bool:
@@ -178,6 +184,22 @@ class Span(Generic[T]):
         if start < end:
             return Span(start, end)
         return None
+
+    def with_data(self, data: U) -> Span[U]:
+        """Вернуть копию span'а с новыми метаданными ``data`` типа ``U`` (§7.1).
+
+        Границы ``start``/``end`` сохраняются, исходный ``Span`` не мутирует
+        (иммутабельность, ADR-002). Тип результата — ``Span[U]``: метод типобезопасно
+        меняет параметр метаданных (``Span[str]`` → ``Span[dict]`` и т. п.).
+
+        Example:
+            >>> span = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 10), "standup")
+            >>> span.with_data("review").data
+            'review'
+            >>> span.data  # исходный span неизменён
+            'standup'
+        """
+        return Span(self.start, self.end, data)
 
     def to_dict(self, data_encoder: Callable[[T], Any] | None = None) -> dict[str, Any]:
         """Сериализовать span в JSON-совместимый ``dict`` (§8).
