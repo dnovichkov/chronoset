@@ -19,11 +19,13 @@ from chronoset.exceptions import (
     RecurrenceError,
     TimezoneMismatchError,
 )
+from chronoset.relations import AllenRelation
 from chronoset.span import Span
 
 __version__ = "0.1.0"
 
 __all__ = [
+    "AllenRelation",
     "ChronosetError",
     "ConflictError",
     "InvalidSpanError",

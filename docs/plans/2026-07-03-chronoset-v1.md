@@ -210,10 +210,10 @@
 
 **Спец:** docs/spec/chronoset-v1.md — §7.3, §17.5
 
-- [ ] определить `AllenRelation(Enum)` — 13 значений по §7.3 (`BEFORE`…`AFTER`)
-- [ ] написать тесты: `.inverse` для всех 13 по таблице §17.5 (`BEFORE↔AFTER`, `MEETS↔MET_BY`, `OVERLAPS↔OVERLAPPED_BY`, `STARTS↔STARTED_BY`, `DURING↔CONTAINS`, `FINISHES↔FINISHED_BY`, `EQUALS↔EQUALS`); инволютивность `r.inverse.inverse == r`
-- [ ] реализовать `@property inverse`; экспортировать `AllenRelation` через фасад
-- [ ] прогнать `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей
+- [x] определить `AllenRelation(Enum)` — 13 значений по §7.3 (`BEFORE`…`AFTER`)
+- [x] написать тесты: `.inverse` для всех 13 по таблице §17.5 (`BEFORE↔AFTER`, `MEETS↔MET_BY`, `OVERLAPS↔OVERLAPPED_BY`, `STARTS↔STARTED_BY`, `DURING↔CONTAINS`, `FINISHES↔FINISHED_BY`, `EQUALS↔EQUALS`); инволютивность `r.inverse.inverse == r`
+- [x] реализовать `@property inverse`; экспортировать `AllenRelation` через фасад
+- [x] прогнать `pytest --cov` + `mypy --strict` + `ruff` — зелёное перед следующей задачей
 
 ### Task 10: [Э2] `Span.relation()` по таблице §17.5 (критерий готовности Э2)
 
