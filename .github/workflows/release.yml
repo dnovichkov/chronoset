@@ -47,7 +47,7 @@ jobs:
       id-token: write # OIDC для Trusted Publishing
     steps:
       - name: Download distributions
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
@@ -68,7 +68,7 @@ jobs:
       id-token: write # OIDC для Trusted Publishing
     steps:
       - name: Download distributions
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
