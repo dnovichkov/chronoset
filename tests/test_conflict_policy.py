@@ -259,6 +259,42 @@ def test_forbid_can_add_matching_awareness_ok() -> None:
     assert room.can_add(Span(_aware(14), _aware(15))) is True
 
 
+# ── awareness аргумента can_add в ALLOW (§17.6) — сверяется в обоих режимах ────
+
+
+def test_allow_can_add_awareness_mismatch_raises() -> None:
+    """В ``ALLOW`` naive-слот к aware-расписанию тоже → ``TimezoneMismatchError`` (§17.6).
+
+    Регрессия: раньше ``ALLOW`` возвращал ``True`` без сверки awareness, из-за чего
+    ``can_add`` лгал относительно ``with_span`` (который всё равно бросал). Теперь сверка
+    идёт в обоих режимах.
+    """
+    schedule = Schedule([Span(_aware(9), _aware(10))])  # ALLOW по умолчанию, aware
+    with pytest.raises(TimezoneMismatchError):
+        schedule.can_add(Span(_dt(14), _dt(15)))
+
+
+def test_allow_can_add_is_honest_predicate_for_with_span_on_awareness() -> None:
+    """В ``ALLOW`` ``can_add(x)`` истинно ⟺ ``with_span(x)`` не бросает — и для awareness.
+
+    Для awareness-несовместимого ``x`` **оба** бросают ``TimezoneMismatchError`` (предикат
+    не возвращает ``True`` там, где ``with_span`` упал бы), §12.1 в духе честного предиката.
+    """
+    schedule = Schedule([Span(_aware(9), _aware(10))])
+    naive = Span(_dt(14), _dt(15))
+    with pytest.raises(TimezoneMismatchError):
+        schedule.can_add(naive)
+    with pytest.raises(TimezoneMismatchError):
+        schedule.with_span(naive)
+
+
+def test_allow_can_add_empty_accepts_any_awareness() -> None:
+    """У пустого ``ALLOW``-расписания режим не зафиксирован — awareness не сверяется (§17.6)."""
+    empty: Schedule[None] = Schedule()
+    assert empty.can_add(Span(_aware(9), _aware(10))) is True
+    assert empty.can_add(Span(_dt(9), _dt(10))) is True
+
+
 # ── property-инварианты (§12.1): конструирование FORBID и предикат can_add ─────
 
 _SAFE_MIN = datetime(2000, 1, 1)

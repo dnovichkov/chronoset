@@ -466,19 +466,21 @@ class Schedule(Generic[T]):
     def can_add(self, span: Span[T]) -> bool:
         """Вернуть ``True``, если ``span`` можно добавить, не нарушив политику (ADR-009).
 
-        В режиме ``ALLOW`` — всегда ``True``: пересечения разрешены (мультимножество),
-        новый span лишь увеличивает кратность. В режиме ``FORBID`` — ``True`` тогда и
-        только тогда, когда ``span`` не пересекается ни с одним из уже присутствующих
-        (смежные допускаются, полуоткрытость ADR-001). Метод чист — расписание не
-        меняется — и служит предикатом к :meth:`with_span`: ``can_add(s)`` истинно
-        ⟺ ``with_span(s)`` не бросит (§12.1).
+        В режиме ``ALLOW`` — ``True`` для любого awareness-совместимого ``span``: пересечения
+        разрешены (мультимножество), новый span лишь увеличивает кратность. В режиме
+        ``FORBID`` — ``True`` тогда и только тогда, когда ``span`` не пересекается ни с одним
+        из уже присутствующих (смежные допускаются, полуоткрытость ADR-001). Метод чист —
+        расписание не меняется — и служит **честным** предикатом к :meth:`with_span`:
+        ``can_add(s)`` истинно ⟺ ``with_span(s)`` не бросит (§12.1) — в **обоих** режимах.
 
-        В ``ALLOW`` сравнения ``datetime`` не выполняются, поэтому ``True`` не зависит от
-        awareness. В ``FORBID`` awareness ``span`` сверяется с режимом расписания
-        (§17.6): иначе сравнение naive/aware дало бы «голый» ``TypeError``.
+        Awareness ``span`` сверяется с режимом расписания в **обоих** режимах (§17.6): иначе
+        ``can_add`` возвращал бы ``True`` в ``ALLOW``, а последующий ``with_span`` бросал бы
+        :class:`TimezoneMismatchError` при пересборке — предикат солгал бы. Поэтому сверка
+        awareness идёт **до** ветвления по политике. Для пустого расписания режим ещё не
+        зафиксирован — проверка пропускается (§17.6).
 
         Raises:
-            TimezoneMismatchError: ``FORBID`` и awareness ``span`` не совпадает с режимом.
+            TimezoneMismatchError: awareness ``span`` не совпадает с режимом расписания (§17.6).
 
         Examples:
             >>> from datetime import datetime
@@ -492,9 +494,9 @@ class Schedule(Generic[T]):
             >>> room.can_add(Span(datetime(2026, 7, 3, 9, 30), datetime(2026, 7, 3, 10, 30)))
             False
         """
+        self._require_argument_awareness(span.start)
         if self._policy is ConflictPolicy.ALLOW:
             return True
-        self._require_argument_awareness(span.start)
         return not any(span.overlaps(existing) for existing in self._spans)
 
     def at(self, t: datetime) -> list[Span[T]]:
