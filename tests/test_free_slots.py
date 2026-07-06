@@ -288,6 +288,15 @@ def test_free_slots_respects_min_duration_property(
     window: tuple[datetime, datetime],
     min_duration: timedelta,
 ) -> None:
-    """Порог (§12.1): ни одно свободное окно не короче ``min_duration`` (включительно)."""
-    for slot in Schedule(spans).free_slots(window, min_duration=min_duration):
+    """Порог (§12.1): результат с ``min_duration`` = безпороговый, отфильтрованный по порогу.
+
+    Двусторонний инвариант, а не только «ни одно окно не короче порога»: равенство ловит и
+    **лишнее** отбрасывание (окно ``>= min_duration`` пропало), и **недо**фильтрацию (окно
+    короче порога уцелело). Порог включителен (``>=``); фильтр не меняет границ окон.
+    """
+    schedule = Schedule(spans)
+    filtered = schedule.free_slots(window, min_duration=min_duration)
+    expected = [slot for slot in schedule.free_slots(window) if slot.duration >= min_duration]
+    assert filtered == expected
+    for slot in filtered:
         assert slot.duration >= min_duration
