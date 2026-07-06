@@ -159,6 +159,17 @@ def test_with_span_allow_awareness_mismatch_raises() -> None:
         schedule.with_span(Span(_dt(14), _dt(15)))
 
 
+def test_with_spans_awareness_mismatch_raises() -> None:
+    """``with_spans`` с naive-слотом к aware-расписанию → ``TimezoneMismatchError`` (§17.6).
+
+    §17.6 перечисляет ``with_spans`` среди «добавляющих» операций, сверяющих awareness;
+    проверка идёт через конструктор при пересборке, но пусть будет закреплена явно.
+    """
+    schedule = Schedule([Span(_aware(9), _aware(10))])
+    with pytest.raises(TimezoneMismatchError):
+        schedule.with_spans([Span(_aware(11), _aware(12)), Span(_dt(14), _dt(15))])
+
+
 # ── with_spans: пакетное добавление, «всё-или-ничего» в FORBID ─────────────────
 
 
