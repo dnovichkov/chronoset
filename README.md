@@ -153,7 +153,7 @@ standup = expand(
 | [`dateutil.rrule`](https://dateutil.readthedocs.io/en/stable/rrule.html) | повторения (RFC 5545) | выдаёт **точки**, а не интервалы; нет коллекции, конфликтов, занятости |
 | [`pandas`](https://pandas.pydata.org/docs/reference/api/pandas.IntervalIndex.html) `IntervalIndex` | табличные интервальные запросы | тяжёлая зависимость; нет доменной модели расписаний, конфликтов и свободных окон |
 
-Развёрнутое сравнение и обоснование дизайна — в [документации](https://dnovichkov.github.io/chronoset).
+Развёрнутое сравнение с конкурентами и обоснование дизайна — в [спецификации](docs/spec/chronoset-v1.md) (§1); руководство и API-референс — в [документации](https://dnovichkov.github.io/chronoset).
 
 ## Стабильность (политика pre-1.0)
 
