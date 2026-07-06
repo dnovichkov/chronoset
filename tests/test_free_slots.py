@@ -15,12 +15,15 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from itertools import pairwise
+from zoneinfo import ZoneInfo
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
 from chronoset import Schedule, Span, TimezoneMismatchError
+
+_AMS = ZoneInfo("Europe/Amsterdam")  # весенний переход 2026-03-29 02:00 → 03:00
 
 
 def _dt(hour: int, minute: int = 0, second: int = 0) -> datetime:
@@ -165,6 +168,30 @@ def test_free_slots_aware_within_matches_aware_schedule() -> None:
     assert [(f.start, f.end) for f in slots] == [(adt(9), adt(10)), (adt(11), adt(12))]
 
 
+def test_free_slots_across_dst_spring_forward_is_wall_clock() -> None:
+    """``free_slots`` через весенний переход DST: границы верны, длительности — настенные (§10).
+
+    Окно ``[00:00, 05:00)`` Amsterdam на переходе 2026-03-29 (02:00→03:00) с занятостью
+    ``[01:00, 01:30)``. Свободны ``[00:00, 01:00)`` и ``[01:30, 05:00)``; второй слот
+    пересекает переход. В пределах **одной** зоны ``Span.duration`` (вычитание aware-моментов
+    с общим ``tzinfo``) считается по **настенным** компонентам — 3:30, а не абсолютные 2:30.
+    Это согласуется с настенной семантикой ``expand`` (§10.3) и фиксируется тестом: случайная
+    нормализация к UTC в будущем (которая дала бы 2:30) будет поймана.
+    """
+
+    def adt(hour: int, minute: int = 0) -> datetime:
+        return datetime(2026, 3, 29, hour, minute, tzinfo=_AMS)
+
+    s = Schedule([Span(adt(1), adt(1, 30), "busy")])
+    slots = s.free_slots((adt(0), adt(5)))
+    assert [(f.start, f.end) for f in slots] == [(adt(0), adt(1)), (adt(1, 30), adt(5))]
+    assert slots[0].duration == timedelta(hours=1)
+    assert slots[1].duration == timedelta(hours=3, minutes=30)  # настенные, не 2:30
+    # Порог фильтрует по этой же (настенной) длительности: 3:30 ≥ 3ч → второй слот остаётся.
+    kept = s.free_slots((adt(0), adt(5)), min_duration=timedelta(hours=3))
+    assert [(f.start, f.end) for f in kept] == [(adt(1, 30), adt(5))]
+
+
 def test_free_slots_empty_schedule_skips_awareness_check() -> None:
     """Пустое расписание — режим tz не зафиксирован: согласованный ``within`` допустим (§17.6)."""
     utc = timezone.utc
@@ -261,6 +288,15 @@ def test_free_slots_respects_min_duration_property(
     window: tuple[datetime, datetime],
     min_duration: timedelta,
 ) -> None:
-    """Порог (§12.1): ни одно свободное окно не короче ``min_duration`` (включительно)."""
-    for slot in Schedule(spans).free_slots(window, min_duration=min_duration):
+    """Порог (§12.1): результат с ``min_duration`` = безпороговый, отфильтрованный по порогу.
+
+    Двусторонний инвариант, а не только «ни одно окно не короче порога»: равенство ловит и
+    **лишнее** отбрасывание (окно ``>= min_duration`` пропало), и **недо**фильтрацию (окно
+    короче порога уцелело). Порог включителен (``>=``); фильтр не меняет границ окон.
+    """
+    schedule = Schedule(spans)
+    filtered = schedule.free_slots(window, min_duration=min_duration)
+    expected = [slot for slot in schedule.free_slots(window) if slot.duration >= min_duration]
+    assert filtered == expected
+    for slot in filtered:
         assert slot.duration >= min_duration

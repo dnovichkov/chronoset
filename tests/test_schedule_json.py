@@ -214,6 +214,24 @@ def test_round_trip_with_encoder_decoder_non_json_data() -> None:
 # ── границы: version / policy / инварианты при десериализации (§8, §11, §12.2) ───
 
 
+def test_to_json_non_serializable_data_raises_chronoset_error() -> None:
+    """Не-JSON-совместимая ``data`` без энкодера → доменный ``ChronosetError`` (§8, §11).
+
+    Спека §8 относит JSON-точность ``data`` к ответственности вызывающего кода, но реакция
+    должна быть доменной (§11): ``json.dumps`` бросает ``TypeError`` на ``set`` — заворачиваем.
+    """
+    schedule = Schedule([Span(_dt(9), _dt(10), {"a", "b"})])  # set — не JSON-совместима
+    with pytest.raises(ChronosetError, match="not JSON-serializable"):
+        schedule.to_json()
+
+
+def test_to_json_non_serializable_data_ok_with_encoder() -> None:
+    """С парным ``data_encoder`` та же ``set``-``data`` сериализуется без ошибки (§8)."""
+    schedule = Schedule([Span(_dt(9), _dt(10), {"a", "b"})])
+    result = schedule.to_json(data_encoder=_encode_tags)
+    assert json.loads(result)["spans"][0]["data"] == ["a", "b"]
+
+
 def test_from_json_unknown_version_raises() -> None:
     """Неизвестная ``version`` → понятная реакция ``ChronosetError`` (§8)."""
     with pytest.raises(ChronosetError):

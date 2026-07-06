@@ -6,9 +6,9 @@
 интервалов находится в **ровно одном** отношении (property-инвариант §12.1 проверяется
 в Task 10).
 
-Здесь — только само перечисление и свойство :attr:`AllenRelation.inverse` («взгляд с
+Здесь — только само перечисление и свойство `AllenRelation.inverse` («взгляд с
 другой стороны»: ``A before B`` ⟺ ``B after A``). Вычисление отношения по геометрии —
-:meth:`chronoset.span.Span.relation` — добавляется в Task 10 по таблице §17.5.
+`chronoset.span.Span.relation` — добавляется в Task 10 по таблице §17.5.
 
 Спецификация: docs/spec/chronoset-v1.md §7.3, §17.5.
 """
@@ -24,7 +24,7 @@ class AllenRelation(Enum):
     Значения — строковые (для сериализации и читаемости). Порядок членов —
     от ``BEFORE`` к ``AFTER`` «по нарастанию перекрытия» и **симметричен**: i-е с
     начала и i-е с конца взаимно обратны (``EQUALS`` — центр-палиндром), что делает
-    структуру :attr:`inverse` наглядной.
+    структуру `inverse` наглядной.
 
     Attributes:
         BEFORE: ``A`` целиком раньше ``B`` с зазором (``a2 < b1``).
@@ -66,7 +66,7 @@ class AllenRelation(Enum):
     def inverse(self) -> AllenRelation:
         """Вернуть обратное отношение: ``A.relation(B).inverse == B.relation(A)`` (§17.5).
 
-        Инволютивно по построению (см. :data:`_INVERSE`): ``r.inverse.inverse == r``
+        Инволютивно по построению (см. `_INVERSE`): ``r.inverse.inverse == r``
         для всех 13 значений, а ``EQUALS`` — неподвижная точка.
 
         Examples:

@@ -26,12 +26,16 @@ Schedule([
 ```
 
 Та же проверка распространяется на **аргументы** запросов и трансформаций: `at(t)`,
-`overlapping(start, end)`, `free_slots(within=...)`, `with_span`/`with_spans` при
-несовпадении awareness аргумента с режимом расписания бросают `TimezoneMismatchError`,
-а не `TypeError`. Предикат `can_add(span)` делает ту же проверку **только в режиме
-`FORBID`** (где ему нужно сравнивать границы); в режиме `ALLOW` он всегда возвращает
-`True` и awareness не сверяет. У пустого расписания режим ещё не зафиксирован — его
-устанавливает первый добавленный span.
+`overlapping(start, end)`, `free_slots(within=...)`, `with_span`/`with_spans`/`can_add`
+при несовпадении awareness аргумента с режимом расписания бросают `TimezoneMismatchError`,
+а не `TypeError`. Предикат `can_add(span)` сверяет awareness в **обоих** режимах — иначе
+в `ALLOW` он вернул бы `True`, а последующий `with_span(span)` всё равно бросил бы
+`TimezoneMismatchError`; предикат обязан совпадать с `with_span`. У пустого расписания
+режим ещё не зафиксирован — его устанавливает первый добавленный span.
+
+`expand(...)` из recurrence-слоя держит тот же контракт: окно `within` обязано совпадать
+по awareness с `dtstart` (вхождения разворачиваются в зоне `dtstart`), иначе —
+`TimezoneMismatchError`, а не «голый» `TypeError` из `dateutil`.
 
 На уровне отдельного `Span` действует то же: `start` и `end` должны быть оба naive
 или оба aware, иначе `TimezoneMismatchError` при создании.

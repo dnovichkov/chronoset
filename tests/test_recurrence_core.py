@@ -23,7 +23,13 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from chronoset import ConflictError, ConflictPolicy, RecurrenceError, Schedule
+from chronoset import (
+    ConflictError,
+    ConflictPolicy,
+    RecurrenceError,
+    Schedule,
+    TimezoneMismatchError,
+)
 from chronoset.recurrence import expand
 
 # Без python-dateutil — пропуск всего модуля при сборе (не ошибка): защищает core-only.
@@ -116,6 +122,17 @@ def test_expand_accepts_rruleset_with_rdate() -> None:
     assert [sp.start.day for sp in s] == [1, 2, 10]
 
 
+def test_expand_accepts_bare_rrule_object() -> None:
+    """``rule`` может быть готовым ``dateutil.rrule.rrule`` — не только строкой/``rruleset`` (§9).
+
+    Проверяет третью ветвь типа ``rule`` (``str | rrule | rruleset``): у готового ``rrule``
+    свой ``dtstart`` и своя граница (``count``), они и материализуются.
+    """
+    rule = rrule(DAILY, dtstart=_naive(1, 9), count=3)
+    s = expand(rule, dtstart=_naive(1, 9), duration=timedelta(hours=1))
+    assert [sp.start.day for sp in s] == [1, 2, 3]
+
+
 # ── обязательный предел материализации (§9) ─────────────────────────────────────
 
 
@@ -181,6 +198,77 @@ def test_expand_unbounded_rruleset_without_limit_raises() -> None:
     rset.rrule(rrule(DAILY, dtstart=_naive(1, 9)))  # без count/until — бесконечно
     with pytest.raises(RecurrenceError):
         expand(rset, dtstart=_naive(1, 9), duration=timedelta(hours=1))
+
+
+def test_expand_rruleset_mixing_bounded_and_unbounded_is_unbounded() -> None:
+    """``rruleset`` конечен ⟺ конечны **все** его rrule; один бесконечный делает набор бесконечным.
+
+    Проверяет полноту ``_rule_is_bounded`` (``all(...)`` по компонентам): ограниченный
+    компонент не «спасает» набор, где есть неограниченный.
+    """
+    rset = rruleset()
+    rset.rrule(rrule(DAILY, dtstart=_naive(1, 9), count=3))  # ограничен
+    rset.rrule(rrule(DAILY, dtstart=_naive(1, 10)))  # бесконечен
+    with pytest.raises(RecurrenceError):
+        expand(rset, dtstart=_naive(1, 9), duration=timedelta(hours=1))
+
+
+def test_expand_rruleset_rdate_only_is_bounded() -> None:
+    """``rruleset`` вовсе без rrule (одни ``RDATE``) конечен → материализуется без предела (§9).
+
+    Вырожденный случай ``all([])`` → ``True`` в ``_rule_is_bounded``: набор из конечного
+    списка добавочных дат не бесконечен и не требует ``within``/``count``.
+    """
+    rset = rruleset()
+    rset.rdate(_naive(1, 9))
+    rset.rdate(_naive(4, 9))
+    s = expand(rset, dtstart=_naive(1, 9), duration=timedelta(hours=1))
+    assert [sp.start.day for sp in s] == [1, 4]
+
+
+# ── awareness окна within сверяется с dtstart (§17.6, §11) ───────────────────────
+
+
+def test_expand_naive_dtstart_aware_within_raises_timezone_mismatch() -> None:
+    """Naive ``dtstart`` + aware ``within`` → доменный ``TimezoneMismatchError``, не «голый».
+
+    Без ранней сверки смешение всплыло бы «голым» ``TypeError`` из ``rrule.between``
+    (окно сопоставляется со стартами вхождений). Библиотека везде превращает такое
+    смешение в доменную ошибку (§17.6) — ``expand`` не исключение.
+    """
+    with pytest.raises(TimezoneMismatchError, match="within must match dtstart"):
+        expand(
+            "FREQ=DAILY;COUNT=2",
+            dtstart=_naive(1, 9),
+            duration=timedelta(hours=1),
+            within=(datetime(2026, 1, 1, tzinfo=AMS), datetime(2026, 1, 3, tzinfo=AMS)),
+        )
+
+
+def test_expand_aware_dtstart_naive_within_raises_timezone_mismatch() -> None:
+    """Aware ``dtstart`` + naive ``within`` → ``TimezoneMismatchError`` (симметрично, §17.6)."""
+    with pytest.raises(TimezoneMismatchError, match="within must match dtstart"):
+        expand(
+            "FREQ=DAILY;COUNT=2",
+            dtstart=datetime(2026, 1, 1, 9, tzinfo=AMS),
+            duration=timedelta(hours=1),
+            within=(_naive(1, 0), _naive(3, 0)),
+        )
+
+
+def test_expand_within_awareness_check_precedes_dateutil() -> None:
+    """Сверка awareness ``within`` идёт до ленивого импорта dateutil (реакция от extra не зависит).
+
+    Даже с установленным dateutil ошибка — ``TimezoneMismatchError`` (доменная), а не
+    ``RecurrenceError``/``TypeError``: проверка размещена до импорта намеренно.
+    """
+    with pytest.raises(TimezoneMismatchError):
+        expand(
+            "FREQ=DAILY;COUNT=2",
+            dtstart=datetime(2026, 1, 1, 9, tzinfo=AMS),
+            duration=timedelta(hours=1),
+            within=(_naive(1, 0), _naive(3, 0)),
+        )
 
 
 # ── семантика окна within по пересечению — базовое (§9, §18 №13) ─────────────────

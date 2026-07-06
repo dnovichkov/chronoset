@@ -5,11 +5,11 @@
 моменты старта). Это фича-дифференциатор V1.0 (ADR-006, §9).
 
 **Граница зависимостей.** ``python-dateutil`` — зависимость **extra** ``[recurrence]``,
-не ядра (§5, ADR-006). Импорт dateutil — **ленивый**, внутри :func:`expand`: сам модуль
+не ядра (§5, ADR-006). Импорт dateutil — **ленивый**, внутри `expand`: сам модуль
 ``chronoset.recurrence`` импортируется без dateutil (иначе ``--doctest-modules`` и
 core-only-прогоны CI, собирающие ``src/chronoset``, падали бы на отсутствии пакета).
-При вызове :func:`expand` без установленного dateutil поднимается
-:class:`~chronoset.exceptions.RecurrenceError` с подсказкой
+При вызове `expand` без установленного dateutil поднимается
+`RecurrenceError` с подсказкой
 ``pip install chronoset[recurrence]``.
 
 **Обязательная граница материализации.** Разворачивание бесконечного правила требует
@@ -38,7 +38,7 @@ core-only-прогоны CI, собирающие ``src/chronoset``, падал�
 ``FREQ=HOURLY`` при ``duration=2h``), поэтому по умолчанию результат — ``Schedule`` с
 ``policy=ALLOW`` (§9). ``policy=FORBID`` запрашивает бесконфликтный результат: инвариант
 ``FORBID`` проверяет **конструктор** ``Schedule`` (ADR-009), поэтому пересечение вхождений
-→ :class:`~chronoset.exceptions.ConflictError` без отдельной логики здесь.
+→ `ConflictError` без отдельной логики здесь.
 
 Спецификация: docs/spec/chronoset-v1.md §9, §10, §6 (ADR-006), §11, §5, §18 №12–13.
 """
@@ -50,9 +50,9 @@ from typing import TYPE_CHECKING, Any
 
 from typing_extensions import TypeVar
 
-from chronoset.exceptions import RecurrenceError
+from chronoset.exceptions import RecurrenceError, TimezoneMismatchError
 from chronoset.schedule import ConflictPolicy, Schedule
-from chronoset.span import Span
+from chronoset.span import Span, _is_aware
 
 if TYPE_CHECKING:
     from datetime import datetime, timedelta
@@ -90,12 +90,12 @@ def expand(
     либо строка RRULE (парсится ``dateutil.rrule.rrulestr`` с данным ``dtstart``), либо
     готовый ``dateutil.rrule.rrule``/``rruleset`` (последний несёт ``EXDATE``/``RDATE`` —
     исключения и добавочные даты учитываются самим dateutil). ``python-dateutil``
-    импортируется **лениво**: без установленного extra — :class:`RecurrenceError` с
+    импортируется **лениво**: без установленного extra — `RecurrenceError` с
     подсказкой.
 
     Предел материализации **обязателен** (§9): задаётся ``within`` (окно), ``count``
     (число вхождений от ``dtstart``) или собственной границей правила (``COUNT=``/``UNTIL=``).
-    Бесконечное правило без предела → :class:`RecurrenceError`. При заданном ``within``
+    Бесконечное правило без предела → `RecurrenceError`. При заданном ``within``
     отбираются вхождения, чей интервал **пересекает** окно (семантика пересечения, §9, §18
     №13): у rrule берётся надмножество со стартом в ``[within_start − duration, within_end)``,
     затем оно фильтруется по фактическому пересечению — так учитывается и вхождение,
@@ -104,7 +104,7 @@ def expand(
     Конец вхождения — ``start + duration`` настенной арифметикой в зоне события (§10.3):
     настенная длительность всегда ровно ``duration``. По умолчанию ``policy=ALLOW`` —
     пересекающиеся вхождения допустимы (мультимножество); ``policy=FORBID`` требует
-    бесконфликтного результата, и пересечение вхождений отклоняется :class:`ConflictError`
+    бесконфликтного результата, и пересечение вхождений отклоняется `ConflictError`
     (инвариант проверяет конструктор ``Schedule``, ADR-009).
 
     Args:
@@ -114,13 +114,15 @@ def expand(
         data: метаданные, общие для всех вхождений; по умолчанию ``None`` (PEP 696).
         within: окно ``[start, end)`` материализации по семантике пересечения (§9).
         count: предельное число вхождений от ``dtstart`` (альтернатива ``within``).
-        policy: политика результата; по умолчанию :attr:`ConflictPolicy.ALLOW` (§9).
+        policy: политика результата; по умолчанию `ConflictPolicy.ALLOW` (§9).
 
     Returns:
         ``Schedule[T]`` — по одному ``Span`` на вхождение, в порядке ``(start, end)``.
 
     Raises:
         ValueError: ``count`` отрицателен — число вхождений не может быть меньше нуля.
+        TimezoneMismatchError: awareness концов ``within`` не совпадает с ``dtstart``
+            (смешение naive/aware; §17.6, §11).
         RecurrenceError: ``python-dateutil`` не установлен; либо правило бесконечно и не
             ограничено ни ``within``, ни ``count``, ни собственной границей (§11, §9).
         ConflictError: ``policy=FORBID`` и вхождения пересекаются (§9, ADR-009).
@@ -152,6 +154,12 @@ def expand(
     if count is not None and count < 0:
         raise ValueError(f"count must be non-negative, got {count}")
 
+    # Awareness ``within`` сверяется с ``dtstart`` **до** материализации: иначе сравнение
+    # naive/aware внутри ``rrule.between`` бросило бы «голый» ``TypeError`` вместо доменной
+    # ошибки — как и везде в библиотеке (§17.6, §11). Проверяем тоже до ленивого импорта,
+    # чтобы реакция не зависела от наличия extra [recurrence].
+    _require_within_awareness(dtstart, within)
+
     # Ленивый импорт — dateutil тянется только при вызове (граница extra, §5). Импорт
     # именно здесь даёт mypy типизированные ``rrulestr``/``rruleset`` из type-stubs, а
     # отсутствие пакета превращается в доменную ошибку с подсказкой (не «голый» ImportError).
@@ -177,6 +185,33 @@ def expand(
     return Schedule(spans, policy=policy)
 
 
+def _require_within_awareness(dtstart: datetime, within: tuple[datetime, datetime] | None) -> None:
+    """Сверить awareness концов ``within`` с ``dtstart``; иначе доменная ошибка (§17.6, §11).
+
+    Вхождения разворачиваются в зоне ``dtstart``, поэтому окно ``within`` обязано быть той
+    же awareness. Без этой проверки сравнение naive/aware внутри ``rrule.between`` (окно
+    сопоставляется со стартами вхождений) всплыло бы «голым» ``TypeError`` — ровно тем,
+    от которого библиотека защищает во всех запросах/трансформациях (§17.6). При
+    ``within is None`` сверять нечего: старты берутся напрямую (``count``/граница правила),
+    и смешения awareness не возникает.
+
+    Raises:
+        TimezoneMismatchError: конец ``within`` отличается по awareness от ``dtstart``.
+    """
+    if within is None:
+        return
+    reference_aware = _is_aware(dtstart)
+    reference_kind = "aware" if reference_aware else "naive"
+    for label, moment in (("within[0]", within[0]), ("within[1]", within[1])):
+        if _is_aware(moment) != reference_aware:
+            moment_kind = "aware" if not reference_aware else "naive"
+            raise TimezoneMismatchError(
+                "expand(): within must match dtstart's timezone awareness (§17.6): "
+                f"dtstart={dtstart!r} is {reference_kind}, but {label}={moment!r} is "
+                f"{moment_kind}; make both naive or both timezone-aware"
+            )
+
+
 def _occurrence_starts(
     rule_obj: Any,
     *,
@@ -190,11 +225,11 @@ def _occurrence_starts(
     Порядок предпочтения предела: ``within`` (окно по пересечению) → ``count`` (число от
     ``dtstart``) → собственная граница правила. Приоритет у ``within``: при заданном окне
     ``count`` игнорируется (окно само ограничивает материализацию). Без единого предела и
-    при бесконечном правиле — :class:`RecurrenceError` (материализация не завершилась бы).
+    при бесконечном правиле — `RecurrenceError` (материализация не завершилась бы).
 
     При ``within`` у rrule берётся надмножество ``between(within_start − duration,
     within_end, inc=True)`` (§18 №13), затем оно сужается до вхождений, чей интервал
-    **пересекает** окно (:func:`_interval_overlaps_window`) — так строгая полуоткрытость
+    **пересекает** окно (`_interval_overlaps_window`) — так строгая полуоткрытость
     отсекает стык на нижней границе, но пропускает вхождение, начавшееся до окна.
 
     Raises:
@@ -230,7 +265,7 @@ def _interval_overlaps_window(
 ) -> bool:
     """Пересекает ли интервал вхождения ``[start, start + duration)`` окно ``within``? (§9).
 
-    Пересечение — положительное и полуоткрытое (как :meth:`Span.overlaps`, ADR-001):
+    Пересечение — положительное и полуоткрытое (как `Span.overlaps`, ADR-001):
     ``start < within_end`` (начинается до конца окна) **и** ``within_start < start +
     duration`` (заканчивается после начала окна). Стык на нижней границе (интервал
     заканчивается ровно в ``within_start``) пересечением не считается и отбрасывается.
@@ -245,7 +280,7 @@ def _rule_is_bounded(rule_obj: Any, rruleset_cls: type) -> bool:
     ``UNTIL=`` (``_until``). ``rruleset`` конечен, когда конечны **все** его rrule-компоненты
     (``_rdate``/``_exdate`` — заведомо конечные списки), включая вырожденный случай без
     rrule (``all([])`` → ``True``). Интроспекция приватных полей dateutil сознательна: она
-    заменяет «зависание» на бесконечном правиле явной :class:`RecurrenceError`.
+    заменяет «зависание» на бесконечном правиле явной `RecurrenceError`.
     """
     if isinstance(rule_obj, rruleset_cls):
         # ``_rrule`` — приватное поле dateutil; читаем через ``getattr`` (как ``_count``/
