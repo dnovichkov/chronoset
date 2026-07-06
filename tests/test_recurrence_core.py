@@ -23,7 +23,13 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from chronoset import ConflictError, ConflictPolicy, RecurrenceError, Schedule
+from chronoset import (
+    ConflictError,
+    ConflictPolicy,
+    RecurrenceError,
+    Schedule,
+    TimezoneMismatchError,
+)
 from chronoset.recurrence import expand
 
 # Без python-dateutil — пропуск всего модуля при сборе (не ошибка): защищает core-only.
@@ -181,6 +187,51 @@ def test_expand_unbounded_rruleset_without_limit_raises() -> None:
     rset.rrule(rrule(DAILY, dtstart=_naive(1, 9)))  # без count/until — бесконечно
     with pytest.raises(RecurrenceError):
         expand(rset, dtstart=_naive(1, 9), duration=timedelta(hours=1))
+
+
+# ── awareness окна within сверяется с dtstart (§17.6, §11) ───────────────────────
+
+
+def test_expand_naive_dtstart_aware_within_raises_timezone_mismatch() -> None:
+    """Naive ``dtstart`` + aware ``within`` → доменный ``TimezoneMismatchError``, не «голый».
+
+    Без ранней сверки смешение всплыло бы «голым» ``TypeError`` из ``rrule.between``
+    (окно сопоставляется со стартами вхождений). Библиотека везде превращает такое
+    смешение в доменную ошибку (§17.6) — ``expand`` не исключение.
+    """
+    with pytest.raises(TimezoneMismatchError, match="within must match dtstart"):
+        expand(
+            "FREQ=DAILY;COUNT=2",
+            dtstart=_naive(1, 9),
+            duration=timedelta(hours=1),
+            within=(datetime(2026, 1, 1, tzinfo=AMS), datetime(2026, 1, 3, tzinfo=AMS)),
+        )
+
+
+def test_expand_aware_dtstart_naive_within_raises_timezone_mismatch() -> None:
+    """Aware ``dtstart`` + naive ``within`` → ``TimezoneMismatchError`` (симметрично, §17.6)."""
+    with pytest.raises(TimezoneMismatchError, match="within must match dtstart"):
+        expand(
+            "FREQ=DAILY;COUNT=2",
+            dtstart=datetime(2026, 1, 1, 9, tzinfo=AMS),
+            duration=timedelta(hours=1),
+            within=(_naive(1, 0), _naive(3, 0)),
+        )
+
+
+def test_expand_within_awareness_check_precedes_dateutil() -> None:
+    """Сверка awareness ``within`` идёт до ленивого импорта dateutil (реакция от extra не зависит).
+
+    Даже с установленным dateutil ошибка — ``TimezoneMismatchError`` (доменная), а не
+    ``RecurrenceError``/``TypeError``: проверка размещена до импорта намеренно.
+    """
+    with pytest.raises(TimezoneMismatchError):
+        expand(
+            "FREQ=DAILY;COUNT=2",
+            dtstart=datetime(2026, 1, 1, 9, tzinfo=AMS),
+            duration=timedelta(hours=1),
+            within=(_naive(1, 0), _naive(3, 0)),
+        )
 
 
 # ── семантика окна within по пересечению — базовое (§9, §18 №13) ─────────────────

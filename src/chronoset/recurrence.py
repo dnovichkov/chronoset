@@ -50,9 +50,9 @@ from typing import TYPE_CHECKING, Any
 
 from typing_extensions import TypeVar
 
-from chronoset.exceptions import RecurrenceError
+from chronoset.exceptions import RecurrenceError, TimezoneMismatchError
 from chronoset.schedule import ConflictPolicy, Schedule
-from chronoset.span import Span
+from chronoset.span import Span, _is_aware
 
 if TYPE_CHECKING:
     from datetime import datetime, timedelta
@@ -121,6 +121,8 @@ def expand(
 
     Raises:
         ValueError: ``count`` отрицателен — число вхождений не может быть меньше нуля.
+        TimezoneMismatchError: awareness концов ``within`` не совпадает с ``dtstart``
+            (смешение naive/aware; §17.6, §11).
         RecurrenceError: ``python-dateutil`` не установлен; либо правило бесконечно и не
             ограничено ни ``within``, ни ``count``, ни собственной границей (§11, §9).
         ConflictError: ``policy=FORBID`` и вхождения пересекаются (§9, ADR-009).
@@ -152,6 +154,12 @@ def expand(
     if count is not None and count < 0:
         raise ValueError(f"count must be non-negative, got {count}")
 
+    # Awareness ``within`` сверяется с ``dtstart`` **до** материализации: иначе сравнение
+    # naive/aware внутри ``rrule.between`` бросило бы «голый» ``TypeError`` вместо доменной
+    # ошибки — как и везде в библиотеке (§17.6, §11). Проверяем тоже до ленивого импорта,
+    # чтобы реакция не зависела от наличия extra [recurrence].
+    _require_within_awareness(dtstart, within)
+
     # Ленивый импорт — dateutil тянется только при вызове (граница extra, §5). Импорт
     # именно здесь даёт mypy типизированные ``rrulestr``/``rruleset`` из type-stubs, а
     # отсутствие пакета превращается в доменную ошибку с подсказкой (не «голый» ImportError).
@@ -175,6 +183,33 @@ def expand(
     # Общие ``data`` на всех вхождениях; конец — настенное ``start + duration`` (§10.3).
     spans = [Span(start, start + duration, data) for start in starts]
     return Schedule(spans, policy=policy)
+
+
+def _require_within_awareness(dtstart: datetime, within: tuple[datetime, datetime] | None) -> None:
+    """Сверить awareness концов ``within`` с ``dtstart``; иначе доменная ошибка (§17.6, §11).
+
+    Вхождения разворачиваются в зоне ``dtstart``, поэтому окно ``within`` обязано быть той
+    же awareness. Без этой проверки сравнение naive/aware внутри ``rrule.between`` (окно
+    сопоставляется со стартами вхождений) всплыло бы «голым» ``TypeError`` — ровно тем,
+    от которого библиотека защищает во всех запросах/трансформациях (§17.6). При
+    ``within is None`` сверять нечего: старты берутся напрямую (``count``/граница правила),
+    и смешения awareness не возникает.
+
+    Raises:
+        TimezoneMismatchError: конец ``within`` отличается по awareness от ``dtstart``.
+    """
+    if within is None:
+        return
+    reference_aware = _is_aware(dtstart)
+    reference_kind = "aware" if reference_aware else "naive"
+    for label, moment in (("within[0]", within[0]), ("within[1]", within[1])):
+        if _is_aware(moment) != reference_aware:
+            moment_kind = "aware" if not reference_aware else "naive"
+            raise TimezoneMismatchError(
+                "expand(): within must match dtstart's timezone awareness (§17.6): "
+                f"dtstart={dtstart!r} is {reference_kind}, but {label}={moment!r} is "
+                f"{moment_kind}; make both naive or both timezone-aware"
+            )
 
 
 def _occurrence_starts(
