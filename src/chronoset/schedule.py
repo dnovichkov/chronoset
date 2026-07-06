@@ -751,6 +751,10 @@ class Schedule(Generic[T]):
         Returns:
             JSON-строка вида ``{"version": 1, "policy": ..., "spans": [...]}`` (§8).
 
+        Raises:
+            ChronosetError: ``data`` (или результат ``data_encoder``) не JSON-совместима
+                — доменная ошибка вместо «голого» ``TypeError`` из ``json.dumps`` (§8, §11).
+
         Examples:
             >>> import json
             >>> from datetime import datetime as dt

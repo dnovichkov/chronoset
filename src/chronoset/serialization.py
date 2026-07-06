@@ -143,13 +143,28 @@ def schedule_to_json(
 
     Returns:
         JSON-строка вида ``{"version": 1, "policy": ..., "spans": [...]}`` (§8).
+
+    Raises:
+        ChronosetError: ``data`` (или результат ``data_encoder``) не JSON-совместима —
+            ``json.dumps`` не смог её сериализовать (§8). Ответственность за JSON-точность
+            ``data`` лежит на вызывающем коде, но реакция доменная, а не «голый»
+            ``TypeError``/``ValueError`` из stdlib (контракт §11).
     """
     payload: dict[str, Any] = {
         "version": SCHEDULE_VERSION,
         "policy": schedule.policy.value,
         "spans": [span_to_dict(span, data_encoder) for span in schedule],
     }
-    return json.dumps(payload, indent=indent)
+    try:
+        return json.dumps(payload, indent=indent)
+    except (TypeError, ValueError) as exc:
+        # Не-JSON-совместимая ``data`` (``set``, ``datetime``, dataclass без хука и т. п.):
+        # заворачиваем «голый» ``TypeError`` json.dumps в доменную ошибку с подсказкой (§8,
+        # §11), как это делает и обратная сторона — ``schedule_from_json``.
+        raise ChronosetError(
+            "schedule contains data that is not JSON-serializable (§8): pass a matching "
+            f"data_encoder to to_json/serialize non-JSON data yourself; json.dumps said: {exc}"
+        ) from exc
 
 
 def schedule_from_json(s: str, data_decoder: Callable[[Any], T] | None = None) -> Schedule[T]:
