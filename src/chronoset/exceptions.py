@@ -1,15 +1,15 @@
 """Иерархия исключений chronoset.
 
-Единый корень — :class:`ChronosetError`; всё доменное наследуется от него, поэтому
+Единый корень — `ChronosetError`; всё доменное наследуется от него, поэтому
 пользовательский код может ловить любую ошибку библиотеки одним ``except
 ChronosetError`` и при этом сохранять возможность точечной обработки подтипов.
 Специализированные подтипы соответствуют инвариантам, проверяемым при создании
 объектов (§11):
 
-* :class:`InvalidSpanError` — нарушен инвариант ``end > start`` у ``Span``.
-* :class:`TimezoneMismatchError` — смешение naive/aware времени (§17.6).
-* :class:`ConflictError` — при ``policy=FORBID`` слот пересекается с существующим.
-* :class:`RecurrenceError` — бесконечное RRULE без границы либо отсутствует dateutil.
+* `InvalidSpanError` — нарушен инвариант ``end > start`` у ``Span``.
+* `TimezoneMismatchError` — смешение naive/aware времени (§17.6).
+* `ConflictError` — при ``policy=FORBID`` слот пересекается с существующим.
+* `RecurrenceError` — бесконечное RRULE без границы либо отсутствует dateutil.
 
 Модуль — «лист» графа зависимостей: он намеренно не импортирует ``chronoset.span``,
 иначе возник бы цикл ``span → exceptions → span`` (``span.py`` поднимает эти ошибки).

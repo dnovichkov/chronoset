@@ -1,15 +1,15 @@
 """chronoset — иммутабельные расписания интервалов времени.
 
 Предметно-независимая библиотека для работы с полуоткрытыми интервалами времени
-``[start, end)`` с метаданными (:class:`Span`) и их иммутабельными коллекциями
-(:class:`Schedule`).
+``[start, end)`` с метаданными (`Span`) и их иммутабельными коллекциями
+(`Schedule`).
 
 Ядро зависит только от stdlib (``datetime``, ``zoneinfo``, ``json``) и
-``typing_extensions`` (PEP 696, ADR-010). Повторения (:mod:`chronoset.recurrence`)
+``typing_extensions`` (PEP 696, ADR-010). Повторения (`chronoset.recurrence`)
 — опциональный extra ``[recurrence]`` поверх ``python-dateutil`` с ленивым импортом.
 
-Публичный фасад: :class:`Span`, :class:`Schedule`, :class:`ConflictPolicy`,
-:class:`AllenRelation` и иерархия исключений (§5, §7).
+Публичный фасад: `Span`, `Schedule`, `ConflictPolicy`,
+`AllenRelation` и иерархия исключений (§5, §7).
 
 Examples:
     Сценарий переговорки §7.4 — одно расписание и семь операций ядра над ним.

@@ -2,7 +2,7 @@
 
 Базовый тип-значение библиотеки: замкнутый слева, открытый справа промежуток
 времени ``[start, end)`` (полуоткрытость, ADR-001) с произвольными метаданными
-``data: T``. Инварианты проверяются при создании в :meth:`Span.__post_init__`:
+``data: T``. Инварианты проверяются при создании в `Span.__post_init__`:
 строго положительная длительность (``end > start``) и согласованность awareness
 полей ``start``/``end`` (§17.6, span-уровень). Класс — ``@dataclass(frozen=True,
 slots=True)`` (иммутабельность, ADR-002), поэтому пригоден как значение и хешируем
@@ -18,7 +18,7 @@ PEP 696 (``typing_extensions.TypeVar``, ADR-010), поэтому ``Span(a, b)`` 
 смежные ``[09,10)``/``[10,11)`` **не** пересекаются, но стыкуются. Равенство и хеш —
 поведение frozen dataclass по умолчанию (контракт кортежа полей ``(start, end, data)``,
 §17.1–17.2). Отношения Аллена (``relation``) заданы таблицей §17.5. Сериализация
-(``to_dict``/``from_dict``, §8) делегирует в :mod:`chronoset.serialization`
+(``to_dict``/``from_dict``, §8) делегирует в `chronoset.serialization`
 (ленивый импорт рвёт цикл): ISO 8601 со смещением для aware, без — для naive.
 
 Спецификация: docs/spec/chronoset-v1.md §7.1, §4, §6 (ADR-001…003, ADR-010), §17.6.
@@ -61,7 +61,7 @@ def _cmp(left: datetime, right: datetime) -> int:
     """Трёхзначное сравнение моментов: ``-1`` / ``0`` / ``+1`` (замена ``cmp`` из Py2).
 
     Нужно, чтобы свести отношение Аллена при пересечении к паре знаков
-    ``(начала, концы)`` — ключу :data:`_OVERLAP_RELATION`.
+    ``(начала, концы)`` — ключу `_OVERLAP_RELATION`.
     """
     if left < right:
         return -1
@@ -75,7 +75,7 @@ def _cmp(left: datetime, right: datetime) -> int:
 # клеток, и это не совпадение: столько же отношений, для которых ``overlaps`` истинно,
 # а при пересечении отношение полностью определяется взаимным порядком начал и концов.
 # Четыре «краевых» отношения (BEFORE/MEETS/MET_BY/AFTER) сюда не попадают — они
-# отсекаются проверками стыка раньше (см. :meth:`Span.relation`).
+# отсекаются проверками стыка раньше (см. `Span.relation`).
 _OVERLAP_RELATION: dict[tuple[int, int], AllenRelation] = {
     (-1, -1): AllenRelation.OVERLAPS,
     (-1, 0): AllenRelation.FINISHED_BY,
@@ -228,9 +228,9 @@ class Span(Generic[T]):
         ``other.relation(self)``: ``a.relation(b).inverse == b.relation(a)``.
 
         Четыре «краевых» отношения (``BEFORE``/``MEETS``/``MET_BY``/``AFTER``) — ровно
-        те, при которых :meth:`overlaps` ложно; они отсекаются проверками стыка. Все
+        те, при которых `overlaps` ложно; они отсекаются проверками стыка. Все
         остальные девять означают положительное пересечение и однозначно определяются
-        знаками сравнения начал и концов (:data:`_OVERLAP_RELATION`).
+        знаками сравнения начал и концов (`_OVERLAP_RELATION`).
 
         Examples:
             >>> a = Span(datetime(2026, 7, 3, 9), datetime(2026, 7, 3, 11))
@@ -276,7 +276,7 @@ class Span(Generic[T]):
         """Сериализовать span в JSON-совместимый ``dict`` (§8).
 
         ``start``/``end`` пишутся как ISO 8601: со смещением для aware, без — для naive
-        (awareness восстанавливается обратным :meth:`from_dict`). ``data`` попадает в
+        (awareness восстанавливается обратным `from_dict`). ``data`` попадает в
         словарь как есть — она обязана быть JSON-совместимой; для прочих типов передайте
         ``data_encoder``, кодирующий ``data`` в JSON-точное значение.
 
@@ -302,15 +302,15 @@ class Span(Generic[T]):
     def from_dict(
         cls, d: dict[str, Any], data_decoder: Callable[[Any], T] | None = None
     ) -> Span[T]:
-        """Восстановить span из ``dict`` (§8), обратный к :meth:`to_dict`.
+        """Восстановить span из ``dict`` (§8), обратный к `to_dict`.
 
-        ``start``/``end`` парсятся из ISO 8601 (:func:`datetime.datetime.fromisoformat`),
+        ``start``/``end`` парсятся из ISO 8601 (`datetime.datetime.fromisoformat`),
         awareness сохраняется: строка со смещением → aware, без — naive. ``data`` берётся
         как есть (отсутствие ключа → ``None``); для не-JSON-точных типов передайте
-        ``data_decoder``, парный к ``data_encoder`` из :meth:`to_dict`.
+        ``data_decoder``, парный к ``data_encoder`` из `to_dict`.
 
         Args:
-            d: словарь ``{"start", "end", "data"}`` (см. :meth:`to_dict`).
+            d: словарь ``{"start", "end", "data"}`` (см. `to_dict`).
             data_decoder: необязательный декодер ``data``.
 
         Returns:
